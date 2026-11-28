@@ -9,7 +9,7 @@ import {
   WORKSPACE_SUPPORT_SESSION_COOKIE_NAME,
   createWorkspaceSupportSessionToken,
 } from "@/lib/auth/session-token";
-import { proxy } from "./proxy";
+import { config, proxy } from "./proxy";
 
 const originalAuthSecret = process.env.AUTH_SECRET;
 const originalExpoWebAllowedOrigins = process.env.EXPO_WEB_ALLOWED_ORIGINS;
@@ -39,6 +39,25 @@ function createRequest(path: string, cookieName: string, token: string) {
 }
 
 describe("API authentication proxy", () => {
+  it("matches the workspace route and excludes the retired ERP route", () => {
+    expect(config.matcher).toContain("/workspace/:path*");
+    expect(config.matcher).not.toContain("/dashboard/:path*");
+    expect(config.matcher).not.toContain("/erp/:path*");
+  });
+
+  it("does not rewrite retired ERP-suffixed workspace module paths", () => {
+    const response = proxy(
+      createRequest(
+        "/workspace/workspace-123/organizations/org-1/online/pre-order/b2b-erp",
+        SESSION_COOKIE_NAME,
+        createSessionToken("user-123"),
+      ),
+    );
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("location")).toBeNull();
+  });
+
   it("allows only explicitly public storefront catalog and checkout endpoints without a session", () => {
     const storeKey = "a".repeat(43);
     const catalog = proxy(new NextRequest(
@@ -214,7 +233,7 @@ describe("API authentication proxy", () => {
 
   it("allows read requests with a signed workspace support session", () => {
     const response = proxy(createRequest(
-      "/dashboard/workspace-123/home",
+      "/workspace/workspace-123/home",
       WORKSPACE_SUPPORT_SESSION_COOKIE_NAME,
       createWorkspaceSupportSessionToken(
         "support-session-1",
@@ -246,7 +265,7 @@ describe("API authentication proxy", () => {
 
   it("blocks server-action writes on workspace routes outside organization pages", async () => {
     const request = createRequest(
-      "/dashboard/workspace-123/home",
+      "/workspace/workspace-123/home",
       WORKSPACE_SUPPORT_SESSION_COOKIE_NAME,
       createWorkspaceSupportSessionToken(
         "support-session-1",
@@ -265,7 +284,7 @@ describe("API authentication proxy", () => {
 
   it("allows only the support-session end endpoint to accept a write request", () => {
     const request = createRequest(
-      "/dashboard/workspace-123/support-access/end",
+      "/workspace/workspace-123/support-access/end",
       WORKSPACE_SUPPORT_SESSION_COOKIE_NAME,
       createWorkspaceSupportSessionToken(
         "support-session-1",

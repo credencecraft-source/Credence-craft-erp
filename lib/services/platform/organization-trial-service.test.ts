@@ -51,7 +51,7 @@ beforeEach(() => {
 
 describe("organization trial lifecycle", () => {
   it("redirects expired-trial organization entry to the default orders route but preserves settings", () => {
-    const organizationPath = "/dashboard/workspace/organizations/organization";
+    const organizationPath = "/workspace/workspace/organizations/organization";
 
     expect(shouldRedirectExpiredTrialRequest(organizationPath, organizationPath)).toBe(true);
     expect(shouldRedirectExpiredTrialRequest(

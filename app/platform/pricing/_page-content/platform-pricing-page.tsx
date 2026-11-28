@@ -37,7 +37,7 @@ export default async function PlatformPricingPage({
       label: "Module Based Pricing",
       description: "Charge organizations by business type and selected version segment.",
       active: settings.module_based_active,
-      href: "/platform/plan/dashboard/module%20pricing",
+      href: "/platform/plan/workspace/module%20pricing",
     },
   ];
 

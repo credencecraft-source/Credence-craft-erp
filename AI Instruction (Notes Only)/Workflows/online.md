@@ -2,8 +2,8 @@
 
 ## Purpose and registered submodules
 
-The ERP registry lists **Pre Order** and **Ready Stock**, each with a B2B
-Dashboard and B2C Dashboard. This is the registered navigation shape; enabled
+The ERP registry lists **Pre Order** and **Ready Stock**, each with dedicated
+B2B and B2C areas. This is the registered navigation shape; enabled
 sales channels and fulfillment behavior must be confirmed in the feature
 implementation.
 

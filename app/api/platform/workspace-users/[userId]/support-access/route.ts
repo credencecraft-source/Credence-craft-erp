@@ -26,7 +26,7 @@ export async function POST(
     const session = await startWorkspaceUserSupportSession(userId);
     const response = NextResponse.redirect(
       new URL(
-        `/dashboard/${encodeURIComponent(session.workspaceId)}/home`,
+        `/workspace/${encodeURIComponent(session.workspaceId)}/home`,
         getRequestOrigin(request),
       ),
       { status: 303 },

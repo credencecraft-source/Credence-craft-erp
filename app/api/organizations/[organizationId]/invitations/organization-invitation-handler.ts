@@ -14,9 +14,9 @@ export async function POST(request: Request, context: { params: Promise<{ organi
     const { organizationId } = await context.params;
     const body = await request.json();
     if (typeof body.inviteeUserId !== "string" || typeof body.role !== "string") return NextResponse.json({ error: "A user and valid organization role are required." }, { status: 400 });
-    const invitation = await createOrganizationInvitation({ organizationId, inviteeUserId: body.inviteeUserId, role: body.role, invitedByUserId: user.id });
+    const { invitation, inviteeWorkspaceId } = await createOrganizationInvitation({ organizationId, inviteeUserId: body.inviteeUserId, role: body.role, invitedByUserId: user.id });
     const origin = new URL(request.url).origin;
-    return NextResponse.json({ invitation, inviteUrl: `${origin}/dashboard/invitations/${invitation.token}` }, { status: 201 });
+    return NextResponse.json({ invitation, inviteUrl: `${origin}/workspace/${inviteeWorkspaceId}/erp/invitations/${invitation.token}` }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to create invitation." }, { status: 400 });
   }

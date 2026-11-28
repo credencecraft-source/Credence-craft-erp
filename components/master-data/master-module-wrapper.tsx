@@ -165,7 +165,7 @@ export function MasterModuleWrapper({
 }: MasterModuleWrapperProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const organizationPath = `/dashboard/${workspaceId}/organizations/${organizationId}`;
+  const organizationPath = `/workspace/${workspaceId}/organizations/${organizationId}`;
   const isBillingOrSupportRoute =
     pathname.startsWith(`${organizationPath}/settings/pricing`)
     || pathname.startsWith(`${organizationPath}/support-tickets`);
@@ -668,7 +668,7 @@ export function MasterModuleWrapper({
 
         <div className="shrink-0 border-t border-slate-800 p-2">
           <Link
-            href={`/dashboard/${workspaceId}/home`}
+            href={`/workspace/${workspaceId}/home`}
             className="flex items-center gap-3 rounded-md px-3 py-2 hover:bg-slate-800"
           >
             <ArrowLeft className="h-4 w-4" />

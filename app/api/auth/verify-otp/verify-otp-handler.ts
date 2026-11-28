@@ -200,8 +200,8 @@ export async function POST(request: Request) {
 
     const token = createSessionToken(user.id);
     const redirectTo = user.workspace_id
-  ? `/dashboard/${user.workspace_id}/home`
-  : "/dashboard";
+  ? `/workspace/${user.workspace_id}/home`
+  : "/workspace";
 
     const response = NextResponse.json({
       ok: true,

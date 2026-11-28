@@ -75,7 +75,7 @@ export function SupportTicketTrigger({ organizationId, callbackOnly = false }: S
   if (!callbackOnly) {
     return (
       <Link
-        href={`/dashboard/${workspaceId}/organizations/${encodeURIComponent(organizationId)}/support-tickets`}
+        href={`/workspace/${workspaceId}/organizations/${encodeURIComponent(organizationId)}/support-tickets`}
         className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
         title="Support tickets"
         aria-label="Support tickets"

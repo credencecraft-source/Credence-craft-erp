@@ -6,6 +6,16 @@ applyTo: "**/*.{ts,tsx,prisma,sql,css,md}"
 
 # ERP Delivery SOP
 
+## Advanced Public Marketplace, Migration, And Push Property
+
+- Once an end-to-end delivery task is authorized, execute implementation, focused validation, migration-safety review, full QA, commit, and push without redundant approval prompts or scope debates. Never touch live production databases, delete Neon branches, or commit `.env` or secret files.
+- Keep `/marketplace` and `/marketplace/factories/[id]` isolated from ERP sidebars, workspace shells, top-right role/CTO controls, and internal-only data. Use the compact `atelier-gold` palette: `#FAF8F5` canvas, `#121619` obsidian anchor, `#B8862D` gold accent, and `#0F4C3A` emerald verification/capacity indicator. Preserve clear role semantics for Factories, Orders, and Brands; route factory cards and selections to the full-page `/marketplace/factories/[id]` profile.
+- Project only public-safe fields on unauthenticated public routes and maintain tenant-level isolation on every internal route.
+- Audit `prisma/migrations/` for out-of-order table creation, table alteration, foreign-key changes, backfills, and unsafe cascade or delete behavior. Dependencies must exist before alters/backfills; guard unmapped and `NULL` backfill rows before `NOT NULL`; avoid destructive `DROP`, `TRUNCATE`, and unintended `DELETE`. Do not apply migration writes to production or unverified databases.
+- If disposable replay is unavailable, still fix migration ordering and safety guards, run `npx prisma validate` and `npm run qa`, and clearly report that disposable/live replay was not run locally.
+- Run `npx prisma validate` and full `npm run qa`; use `NODE_OPTIONS="--max-old-space-size=3072"` when needed. Fix typecheck, test, lint, build, and audit failures until passing.
+- For a requested push, stage intended changes with `git add -A` excluding secret files, commit clearly, and push only to the confirmed test-branch remote. Never push production or force-push. End the handoff with changes/relocations, migration fixes and verification, QA result, branch, commit hash, and push output.
+
 ## 1. Route The Work
 
 - Identify the concrete anchor: failing command, route, API handler, service, schema model, shared component, or neighboring test.
@@ -123,6 +133,25 @@ Current implementation facts to carry into the baseline (these are code-path ris
 - For a module with multiple record categories/tabs, give each category its own report view and preserve the category's operational actions. Work-order/checklist detail can remain in an inline selected-record panel beneath its report.
 - Do not leave a create form permanently stacked with its report. Enter create mode only after an explicit New/Create action, and provide a clear cancel/back-to-report action. Following successful submission, show confirmation and return to that record's owning report tab/list, where the newly saved record is visible. A failed submission must keep the user in the form with entered values and actionable error feedback. Do not redirect to an unrelated tab or clear a form before the save succeeds.
 - Validate each tab's search, filters, column settings, responsive table region, empty/loading/error state, and row/action semantics. For create flows, test open, cancel, invalid submit, failed save preserving values, successful save returning to the correct report, and visibility/persistence of the saved row. Include these behaviors in focused regression and browser coverage.
+
+## 1G. Marketplace Role And Catalog Semantics
+
+Marketplace has two distinct top-level work modes. Interpret them by the user's business intent, not by the mode slug:
+
+- **I Need a Factory** (`mode=factory`) is the brand/buyer seeking a factory to make products in the buyer's own brand. The buyer owns the demand and its styles.
+- **I Need Orders** (`mode=order`) is the factory seeking buyer orders. The factory owns and showcases the products/styles it can produce.
+
+These are separate Marketplace master workflows with different record ownership and actions:
+
+- In **I Need a Factory**, **My Styles** is the buyer's own designs/styles and product requirements intended for factory production. It is not the supplier's product catalog, factory capability, or capacity listing.
+- In **I Need Orders**, the corresponding navigation item is **Factory Catalog**, not **My Styles**. It is the factory-owned catalog of showcase products/styles the factory can produce. It is not buyer demand, a quotation, a purchase order, or a generic factory listing. Keep the buyer style collection and factory catalog distinct in ownership, purpose, actions, and displayed data.
+- Factory Catalog records are distinct Marketplace records with category, subcategory, gender, style name, and product photo. Use tenant-authorized add, read-only detail, explicit edit, and confirmed-delete flows. Do not impersonate these records with capacity listings or ERP merchandising styles.
+- Treat changing modes as changing the Marketplace persona and workflow. Audit every sidebar item, dashboard metric/action, Profile section, create action, quotation, and PO view for the selected persona. Do not expose buyer requirement creation to a factory persona or factory-capacity actions to a buyer persona.
+- Under **I Need a Factory**, quotations are quotations received from factories. Preserve the actual quotation identifier, direction, status, and lifecycle. Do not present an acceptance, sales confirmation, or purchase order as a quotation unless the existing Marketplace service/schema explicitly defines that relationship and lifecycle.
+- Profile sections are persona-specific. Buyer/brand Profile sections: **Brand Name, Address, Products, Company Profile**. Factory Profile sections: **Factory Details, Address & GST, Products, Certifications, Manpower & Capacity, Specialized In**. Populate only from authorized data that actually exists; use a clear not-recorded state for unsupported fields rather than invented values.
+- Keep Marketplace product/style library, quotation, acceptance, and PO records in the Marketplace domain using its existing Marketplace schema/services and the authorized Organization identity. Do not silently substitute ERP Merchandising styles, BOMs, procurement POs, inventory, or unrelated ERP masters. If the existing Marketplace schema/service does not represent the required distinct catalog record or lifecycle, identify the gap and do not impersonate it with another record type or introduce schema without explicit approval.
+
+Before implementing a Marketplace workflow, write down the selected persona, record owner, and source record type; verify them against the UI labels and authorized service queries. Add focused regression coverage for role switching, role-specific navigation/actions, and record ownership whenever those behaviors change.
 
 ## 2. Specify The Contract
 

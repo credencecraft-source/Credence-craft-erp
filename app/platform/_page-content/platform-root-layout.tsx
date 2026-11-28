@@ -39,7 +39,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavigationItem[]; directItem?:
   {
     title: "CTO",
     items: [
-      { label: "AI Settings", href: "/admin/settings/ai-control-panel" },
+      { label: "AI Settings", href: "/platform/ai-control-panel" },
     ],
   },
   {
@@ -48,7 +48,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavigationItem[]; directItem?:
       { label: "Business Types", href: "/platform/business-types" },
       { label: "Segments", href: "/platform/segments" },
       { label: "Tags", href: "/platform/tags" },
-      { label: "Plans", href: "/platform/plan/dashboard" },
+      { label: "Plans", href: "/platform/plan/workspace" },
     ],
   },
   {
@@ -254,7 +254,7 @@ export default function PlatformRootLayoutClient({
             .filter((item) => item.href !== "/platform/whatsapp" || canAccessConfiguration)
             .filter((item) => item.href !== "/platform/subscriptions" || canAccessConfiguration)
             .filter((item) => item.href !== "/platform/workspace-users" || canAccessWorkspace)
-            .filter((item) => item.href !== "/platform/plan/dashboard" || !isSuperAdminView)
+            .filter((item) => item.href !== "/platform/plan/workspace" || !isSuperAdminView)
             .filter((item) => !isSuperAdminView || section.title !== "Settings" || item.href === "/platform/settings/access");
           const isCurrentSection = items.some(isItemCurrent);
           const isOpen = openSections[section.title] ?? isCurrentSection;

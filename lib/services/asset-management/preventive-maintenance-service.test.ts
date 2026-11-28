@@ -34,7 +34,7 @@ import {
   completeMaintenanceWorkOrder,
   createPreventiveMaintenancePlan,
   generateDueMaintenanceWorkOrders,
-  getPreventiveMaintenanceDashboard,
+  getPreventiveMaintenanceERP,
   PreventiveMaintenanceError,
 } from "./preventive-maintenance-service";
 
@@ -49,8 +49,8 @@ describe("Preventive Maintenance service", () => {
     mocks.requireOrganizationPermission.mockResolvedValue({ organization_id: "internal-org-1", role: "OWNER" });
   });
 
-  it("scopes every dashboard collection to the authorized organization", async () => {
-    await getPreventiveMaintenanceDashboard("internal-org-1", "user-1");
+  it("scopes every erp collection to the authorized organization", async () => {
+    await getPreventiveMaintenanceERP("internal-org-1", "user-1");
 
     expect(mocks.requireOrganizationPermission).toHaveBeenCalledWith(
       "user-1",

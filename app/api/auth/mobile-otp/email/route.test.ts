@@ -119,7 +119,7 @@ describe("mobile email OTP route", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       ok: true,
-      redirectTo: "/dashboard/workspace-1/home",
+      redirectTo: "/workspace/workspace-1/home",
     });
     expect(verifyEmailOtpMock).toHaveBeenCalledWith("919876543210", "123456");
     expect(createSessionTokenMock).toHaveBeenCalledWith("user-1");

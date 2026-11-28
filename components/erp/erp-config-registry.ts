@@ -186,7 +186,7 @@ export const ERP_MODULES: ErpModule[] = [
     label: "Uniform Management",
     pathSegment: "uniform-management",
     children: [
-      { key: "dashboard", label: "Dashboard", pathSegment: "dashboard" },
+      { key: "erp", label: "ERP", pathSegment: "erp" },
       { key: "styles", label: "Uniform Styles", pathSegment: "styles" },
       { key: "people", label: "People", pathSegment: "people" },
       { key: "take-measurements", label: "Take Measurements", pathSegment: "take-measurements" },

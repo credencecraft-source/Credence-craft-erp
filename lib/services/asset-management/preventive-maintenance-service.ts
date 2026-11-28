@@ -47,7 +47,7 @@ function todayUtc() {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-export async function getPreventiveMaintenanceDashboard(organizationId: string, userId: string) {
+export async function getPreventiveMaintenanceERP(organizationId: string, userId: string) {
   await requireOrganizationPermission(userId, organizationId, maintenancePermission);
   const [assetOptions, locations, assets, plans, workOrders] = await Promise.all([
     prisma.masterRawMaterial.findMany({

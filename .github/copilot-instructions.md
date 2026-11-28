@@ -50,7 +50,7 @@ These rules govern every feature, bug fix, refactor, migration, route, API, serv
 - Put page implementations in adjacent private `_page-content/` folders and name them by exact responsibility, such as `merchandising-order-list-page.tsx` or `organization-shell-layout.tsx`.
 - Use lowercase kebab-case for business folders: `order-management`, `approval-settings`, `master-data`.
 - Use descriptive implementation names. Avoid vague `utils.ts`, `helpers.ts`, `service.ts`, `data.ts`, and `index.ts` unless the containing folder makes the purpose unambiguous.
-- Organization modules remain under `app/dashboard/[workspaceId]/organizations/[organizationId]/`. Order work remains under `order-management/merchandising/order/`; approval work under `approvals/`; organization configuration under `settings/`.
+- Organization modules remain under `app/workspace/[workspaceId]/organizations/[organizationId]/`. Order work remains under `order-management/merchandising/order/`; approval work under `approvals/`; organization configuration under `settings/`.
 - Read the relevant guide in `node_modules/next/dist/docs/` before changing App Router special files or Next.js APIs.
 
 ## UI And Reporting

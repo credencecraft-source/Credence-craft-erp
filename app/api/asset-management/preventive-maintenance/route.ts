@@ -6,7 +6,7 @@ import {
   completeMaintenanceWorkOrder,
   createPreventiveMaintenancePlan,
   generateDueMaintenanceWorkOrders,
-  getPreventiveMaintenanceDashboard,
+  getPreventiveMaintenanceERP,
   PreventiveMaintenanceError,
   registerMaintenanceAsset,
   updateMaintenanceChecklistItem,
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       user.id,
       new URL(request.url).searchParams.get("organizationId") ?? "",
     );
-    return NextResponse.json(await getPreventiveMaintenanceDashboard(organization.id, user.id));
+    return NextResponse.json(await getPreventiveMaintenanceERP(organization.id, user.id));
   } catch (error) {
     return failureResponse(error, "Unable to load Preventive Maintenance.");
   }
