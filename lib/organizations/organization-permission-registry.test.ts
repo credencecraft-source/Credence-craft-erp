@@ -36,15 +36,15 @@ describe("organization permission registry", () => {
     expect(hasOrganizationModulePermission("inventory-management", ["ACCESS_MODULE_INVENTORY_MANAGEMENT"])).toBe(true);
     expect(getOrganizationRoutePermissionRequirements(
       "order-management",
-      "/dashboard/workspace/organizations/org/order-management/procurement",
+      "/workspace/workspace/organizations/org/order-management/procurement",
     )).toEqual(["VIEW_PURCHASE_ORDERS"]);
     expect(getOrganizationRoutePermissionRequirements(
       "factory-management",
-      "/dashboard/workspace/organizations/org/factory-management/pre-production/work-order",
+      "/workspace/workspace/organizations/org/factory-management/pre-production/work-order",
     )).toEqual(["VIEW_WORK_ORDERS"]);
     expect(getOrganizationRoutePermissionRequirements(
       "pos",
-      "/dashboard/workspace/organizations/org/pos/sales-return",
+      "/workspace/workspace/organizations/org/pos/sales-return",
     )).toEqual([
       "VIEW_POS_SALES_RETURNS",
       "CREATE_POS_SALES_RETURNS",
@@ -52,7 +52,7 @@ describe("organization permission registry", () => {
     ]);
     expect(getOrganizationRoutePermissionRequirements(
       "pos",
-      "/dashboard/workspace/organizations/org/pos/counter/new",
+      "/workspace/workspace/organizations/org/pos/counter/new",
     )).toEqual(["VIEW_POS_COUNTERS"]);
     expect(getLegacyOrganizationModuleAccessPermissions(["CREATE_POS_COUNTERS"]))
       .toContain("ACCESS_MODULE_POS");
@@ -79,11 +79,11 @@ describe("organization permission registry", () => {
   it("uses resource actions as the route gate for registered Order Management workflows", () => {
     expect(getOrganizationRoutePermissionRequirements(
       "order-management",
-      "/dashboard/workspace/organizations/org/order-management/merchandising/order",
+      "/workspace/workspace/organizations/org/order-management/merchandising/order",
     )).toContain(getOrganizationOrderManagementPermission("merchandising/order", "view"));
     expect(getOrganizationRoutePermissionRequirements(
       "order-management",
-      "/dashboard/workspace/organizations/org/order-management/procurement/purchase-order",
+      "/workspace/workspace/organizations/org/order-management/procurement/purchase-order",
     )).toContain(getOrganizationOrderManagementPermission("procurement/purchase-order", "delete"));
   });
 
@@ -111,8 +111,8 @@ describe("organization permission registry", () => {
     }
 
     expect(getOrganizationSubmoduleAccessPermissionForPath(
-      "/dashboard/workspace/organizations/org/pos/offers",
-      "/dashboard/workspace/organizations/org",
+      "/workspace/workspace/organizations/org/pos/offers",
+      "/workspace/workspace/organizations/org",
     )).toBe("ACCESS_SUBMODULE:pos:offers");
     expect(getLegacyOrganizationModuleSubmoduleAccessPermissions(
       getLegacyOrganizationModuleAccessPermissions(["VIEW_POS_SALES"]),

@@ -35,6 +35,17 @@ model WorkspaceUser {
   auditEvents                    AuditEvent[]
   createdUniformOrders           UniformOrder[]             @relation("UniformOrderCreator")
   createdTenantUsageBills        TenantUsageBill[]          @relation("TenantUsageBillCreator")
+  createdMarketplaceAccounts     MarketplaceAccount[]       @relation("MarketplaceAccountCreator")
+  marketplaceAccountMemberships  MarketplaceAccountMember[]
+  marketplaceAuditEvents         MarketplaceAuditEvent[]
+  createdMarketplaceListings     MarketplaceListing[]       @relation("MarketplaceListingCreator")
+  createdMarketplaceRequirements MarketplaceRequirement[]    @relation("MarketplaceRequirementCreator")
+  createdMarketplaceInquiries    MarketplaceInquiry[]       @relation("MarketplaceInquiryCreator")
+  createdMarketplaceFactoryCatalogItems MarketplaceFactoryCatalogItem[] @relation("MarketplaceFactoryCatalogCreator")
+  marketplaceInquiryResponses   MarketplaceInquiry[]       @relation("MarketplaceInquiryResponder")
+  marketplaceAcceptances         MarketplaceAcceptance[]    @relation("MarketplaceAcceptanceCreator")
+  marketplaceSalesConfirmations  MarketplaceSalesConfirmation[] @relation("MarketplaceSalesConfirmationIssuer")
+  marketplacePurchaseOrders      MarketplacePurchaseOrder[]  @relation("MarketplacePurchaseOrderSubmitter")
 
   @@map("workspace_users")
 }
@@ -182,6 +193,7 @@ model Organization {
   masterGoldSealVariants                  MasterGoldSealVariant[]
   masterColors                            MasterColor[]
   masterSizeGroups                        MasterSizeGroup[]
+  marketplaceAccount                      MarketplaceAccount?
   masterSizeGroupSizes                    MasterSizeGroupSize[]
   masterSizes                             MasterSize[]
   masterUoms                              MasterUom[]
@@ -307,7 +319,6 @@ model Organization {
   masterImportJobRows                     MasterImportJobRow[]
   masterImportJobFileChunks               MasterImportJobFileChunk[]
   masterImportRuns                        MasterImportRun[]
-
   @@index([plan_id])
   @@index([database_connection_id])
   @@map("organizations")

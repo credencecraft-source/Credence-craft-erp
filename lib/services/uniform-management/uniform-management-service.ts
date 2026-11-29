@@ -22,7 +22,7 @@ async function requireUniformPermission(
   return requireOrganizationPermission(userId, organizationPublicId, permission);
 }
 
-export async function getUniformManagementDashboard(userId: string, organizationPublicId: string) {
+export async function getUniformManagementERP(userId: string, organizationPublicId: string) {
   const membership = await requireUniformPermission(userId, organizationPublicId, "VIEW_ORDERS");
   const organizationId = membership.organization_id;
   const [participants, styles] = await Promise.all([

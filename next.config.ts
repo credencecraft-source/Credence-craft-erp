@@ -9,13 +9,18 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        source: "/dashboard/:workspaceId/organizations/:organizationId/distribution",
-        destination: "/dashboard/:workspaceId/organizations/:organizationId/advance-booking",
+        source: "/admin/settings/ai-control-panel",
+        destination: "/platform/ai-control-panel",
         permanent: true,
       },
       {
-        source: "/dashboard/:workspaceId/organizations/:organizationId/distribution/:path*",
-        destination: "/dashboard/:workspaceId/organizations/:organizationId/advance-booking/:path*",
+        source: "/workspace/:workspaceId/organizations/:organizationId/distribution",
+        destination: "/workspace/:workspaceId/organizations/:organizationId/advance-booking",
+        permanent: true,
+      },
+      {
+        source: "/workspace/:workspaceId/organizations/:organizationId/distribution/:path*",
+        destination: "/workspace/:workspaceId/organizations/:organizationId/advance-booking/:path*",
         permanent: true,
       },
     ];
@@ -24,12 +29,28 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [
         {
-          source: "/dashboard/:workspaceId/organizations/:organizationId/advance-booking",
-          destination: "/dashboard/:workspaceId/organizations/:organizationId/distribution",
+          source: "/workspace/:workspaceId/organizations/:organizationId/advance-booking",
+          destination: "/workspace/:workspaceId/organizations/:organizationId/distribution",
         },
         {
-          source: "/dashboard/:workspaceId/organizations/:organizationId/advance-booking/:path*",
-          destination: "/dashboard/:workspaceId/organizations/:organizationId/distribution/:path*",
+          source: "/workspace/:workspaceId/organizations/:organizationId/advance-booking/:path*",
+          destination: "/workspace/:workspaceId/organizations/:organizationId/distribution/:path*",
+        },
+        {
+          source: "/workspace/:workspaceId/organizations/:path*",
+          destination: "/workspace/:workspaceId/erp/organizations/:path*",
+        },
+        {
+          source: "/workspace/:workspaceId/configuration/:path*",
+          destination: "/workspace/:workspaceId/settings/:path*",
+        },
+        {
+          source: "/workspace/:workspaceId/notifications/:path*",
+          destination: "/workspace/:workspaceId/settings/notifications/:path*",
+        },
+        {
+          source: "/workspace/:workspaceId/support-access/:path*",
+          destination: "/workspace/:workspaceId/settings/support-access/:path*",
         },
       ],
     };

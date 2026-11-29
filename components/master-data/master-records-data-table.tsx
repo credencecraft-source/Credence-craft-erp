@@ -737,29 +737,29 @@ export function MasterRecordsTable({
 
   const openRecordDetail = useCallback((record: MasterRecord) => {
     if (moduleKey === "article") {
-      router.push(`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/article/${encodeURIComponent(record.code || record.value_id)}`);
+      router.push(`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/article/${encodeURIComponent(record.code || record.value_id)}`);
       return;
     }
     if (moduleKey === "price-list") {
-      router.push(`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}/${encodeURIComponent(record.id)}`);
+      router.push(`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}/${encodeURIComponent(record.id)}`);
       return;
     }
     if (moduleKey === "size-group") {
-      router.push(`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/size-group/${encodeURIComponent(record.id)}`);
+      router.push(`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/size-group/${encodeURIComponent(record.id)}`);
       return;
     }
     if (moduleKey === "entity") {
-      router.push(`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/entity/${encodeURIComponent(record.value_id)}/divisions`);
+      router.push(`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/entity/${encodeURIComponent(record.value_id)}/divisions`);
       return;
     }
     if (moduleKey === "gold-seal") {
-      router.push(`/dashboard/${workspaceId}/organizations/${organizationId}/design-development/tech-pack/gold-seals/${encodeURIComponent(record.value_id)}`);
+      router.push(`/workspace/${workspaceId}/organizations/${organizationId}/design-development/tech-pack/gold-seals/${encodeURIComponent(record.value_id)}`);
       return;
     }
-    router.push(`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}/${encodeURIComponent(record.value_id)}`);
+    router.push(`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}/${encodeURIComponent(record.value_id)}`);
   }, [moduleKey, organizationId, router, workspaceId]);
   const openLegacyEditor = useCallback((record: MasterRecord) => {
-    router.push(`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}/${encodeURIComponent(record.value_id)}`);
+    router.push(`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}/${encodeURIComponent(record.value_id)}`);
   }, [moduleKey, organizationId, router, workspaceId]);
 
   const openQuickMaster = async (masterKey: string, target: QuickMasterTarget) => {
@@ -1260,7 +1260,7 @@ export function MasterRecordsTable({
                   onClick={() => {
                     sizeMasterTabOpened.current = true;
                     window.open(
-                      `/dashboard/${encodeURIComponent(workspaceId)}/organizations/${encodeURIComponent(organizationId)}/admin/master-data/size/create`,
+                      `/workspace/${encodeURIComponent(workspaceId)}/organizations/${encodeURIComponent(organizationId)}/admin/master-data/size/create`,
                       "_blank",
                       "noopener,noreferrer",
                     );
@@ -1693,13 +1693,13 @@ export function MasterRecordsTable({
     getMasterRecordSearchValue(fieldKey, record, getMetadataSearchValue), [getMetadataSearchValue]);
   const handleNewOrder = useCallback(() => {
     const target = moduleKey === "article" ? "article/create" : `${moduleKey}/create`;
-    router.push(`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/${target}`);
+    router.push(`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/${target}`);
   }, [moduleKey, organizationId, router, workspaceId]);
   const renderReportCell = useCallback((fieldKey: string, record: MasterRecord): ReactNode => {
     if (fieldKey === "label" && moduleKey === "article") {
       return (
         <Link
-          href={`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/article/${encodeURIComponent(record.code || record.value_id)}`}
+          href={`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/article/${encodeURIComponent(record.code || record.value_id)}`}
           className="font-medium text-[var(--erp-brand)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--erp-brand)] focus-visible:ring-offset-2"
         >
           {record.label}
@@ -1714,7 +1714,7 @@ export function MasterRecordsTable({
       if (moduleKey === "price-list") {
         return (
           <Link
-            href={`/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/price-list/SETTINGS`}
+            href={`/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/price-list/SETTINGS`}
             aria-label="Price List settings"
             title="Price List settings"
             onClick={(event) => event.stopPropagation()}
@@ -1751,7 +1751,7 @@ export function MasterRecordsTable({
 
   if (formMode) {
     if (formMode === "view" && initialRecord) {
-      const recordPath = `/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}`;
+      const recordPath = `/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}`;
       const editPath = `${recordPath}/${encodeURIComponent(initialRecord.value_id)}?mode=edit`;
       const childField = fields.find((field) => field.type === "child-list")
         ?? fields.find((field) => field.type === "lookup" && field.multiple);
@@ -1843,7 +1843,7 @@ export function MasterRecordsTable({
     }
     const formValues = formMode === "edit" ? editFields : createFields;
     const setFormValues = formMode === "edit" ? setEditFields : setCreateFields;
-    const recordPath = `/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}`;
+    const recordPath = `/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/${moduleKey}`;
     const returnPath = formMode === "edit" && initialRecord
       ? `${recordPath}/${encodeURIComponent(initialRecord.value_id)}`
       : recordPath;

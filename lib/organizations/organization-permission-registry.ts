@@ -5,6 +5,7 @@ const BASE_ORGANIZATION_PERMISSIONS = [
   "MANAGE_USERS",
   "MANAGE_ROLES",
   "MANAGE_TAX_RULES",
+  "MANAGE_MARKETPLACE",
   "VIEW_REPORTS",
   "MANAGE_MASTER_DATA",
   "CREATE_ORDERS",
@@ -269,6 +270,7 @@ export const ORGANIZATION_PERMISSION_LABELS: Readonly<Record<string, string>> = 
   MANAGE_USERS: "Manage users",
   MANAGE_ROLES: "Manage roles",
   MANAGE_TAX_RULES: "Manage tax rules",
+  MANAGE_MARKETPLACE: "Publish and manage Marketplace listings, requirements, and inquiries",
   VIEW_REPORTS: "View reports",
   MANAGE_MASTER_DATA: "Manage master data",
   CREATE_ORDERS: "Create orders",
@@ -377,6 +379,11 @@ export const ORGANIZATION_PERMISSION_GROUPS = [
     key: "master-management",
     label: "Master Management",
     permissions: ["MANAGE_MASTER_DATA"],
+  },
+  {
+    key: "marketplace",
+    label: "Marketplace",
+    permissions: ["MANAGE_MARKETPLACE"],
   },
   {
     key: "erp-modules",

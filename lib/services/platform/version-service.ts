@@ -2,6 +2,7 @@ import { prisma } from "@/lib/database/prisma-client";
 import { Prisma } from "@prisma/client";
 import { requirePlatformConfigurationAccess } from "@/lib/auth/platform-session-manager";
 import { ensureDefaultSegments } from "@/lib/services/platform/segment-service";
+import { buildSegmentRestrictionUrlPattern } from "@/lib/services/platform/segment-restriction-url-pattern";
 import { isPlatformVersionType } from "@/lib/constants/platform-version-types";
 
 export async function listVersions() {
@@ -188,7 +189,12 @@ export async function duplicateVersion(id: string, input?: { versionName?: strin
               main_module: restriction.main_module,
               sub_module: restriction.sub_module,
               action_level: restriction.action_level,
-              url_pattern: restriction.url_pattern,
+              url_pattern: buildSegmentRestrictionUrlPattern({
+                masterModule: restriction.master_module,
+                mainModule: restriction.main_module,
+                subModule: restriction.sub_module,
+                actionLevel: restriction.action_level,
+              }),
               restriction_type: restriction.restriction_type,
               custom_message: restriction.custom_message,
             },

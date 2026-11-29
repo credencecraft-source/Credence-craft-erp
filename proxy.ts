@@ -57,7 +57,7 @@ export function proxy(request: NextRequest) {
   const supportCookie = request.cookies.get(WORKSPACE_SUPPORT_SESSION_COOKIE_NAME)?.value;
   const isSupportSession = Boolean(supportCookie);
   const isEndingSupportSession =
-    /^\/dashboard\/[^/]+\/support-access\/end$/.test(pathname) &&
+    /^\/workspace\/[^/]+\/support-access\/end$/.test(pathname) &&
     request.method === "POST";
   if (
     isSupportSession &&
@@ -204,14 +204,14 @@ export function proxy(request: NextRequest) {
   }
 
   const roleSettingsMatch = pathname.match(
-    /^\/dashboard\/([^/]+)\/organizations\/([^/]+)\/admin\/master-data\/contacts\/([^/]+)\/role\/([^/]+)\/(common-settings|individual-settings)(?:\/([^/]+))?(?:\/(settings|settingsthis))?\/?$/,
+    /^\/workspace\/([^/]+)\/organizations\/([^/]+)\/admin\/master-data\/contacts\/([^/]+)\/role\/([^/]+)\/(common-settings|individual-settings)(?:\/([^/]+))?(?:\/(settings|settingsthis))?\/?$/,
   );
   if (roleSettingsMatch) {
     const [, workspaceId, organizationId, contactId, roleName, scope, mappingId, pageName] =
       roleSettingsMatch;
     const normalizedRoleName = roleName.toUpperCase();
     let internalPath =
-      `/dashboard/${workspaceId}/organizations/${organizationId}/admin/master-data/contacts/${contactId}/ROLE/${normalizedRoleName}/${scope}`;
+      `/workspace/${workspaceId}/organizations/${organizationId}/admin/master-data/contacts/${contactId}/ROLE/${normalizedRoleName}/${scope}`;
     if (scope === "individual-settings" && mappingId) {
       internalPath += `/${mappingId}`;
     }
@@ -244,7 +244,7 @@ export const config = {
   matcher: [
     "/platform",
     "/platform/:path*",
-    "/dashboard/:path*",
+    "/workspace/:path*",
     "/api/:path*",
   ],
 };

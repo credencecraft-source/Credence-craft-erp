@@ -107,8 +107,8 @@ describe("POS contact navigation", () => {
       pathSegment: "counter",
     });
     expect(getErpModuleForOrganizationPath(
-      "/dashboard/workspace/organizations/organization/pos/counter",
-      "/dashboard/workspace/organizations/organization",
+      "/workspace/workspace/organizations/organization/pos/counter",
+      "/workspace/workspace/organizations/organization",
     )?.key).toBe("pos");
   });
 
@@ -121,8 +121,8 @@ describe("POS contact navigation", () => {
       pathSegment: "daybook",
     });
     expect(getErpModuleForOrganizationPath(
-      "/dashboard/workspace/organizations/organization/pos/daybook",
-      "/dashboard/workspace/organizations/organization",
+      "/workspace/workspace/organizations/organization/pos/daybook",
+      "/workspace/workspace/organizations/organization",
     )?.key).toBe("pos");
   });
 
@@ -208,7 +208,7 @@ describe("organization Admin integration navigation", () => {
 });
 
 describe("organization route module resolution", () => {
-  const organizationPath = "/dashboard/workspace/organizations/organization";
+  const organizationPath = "/workspace/workspace/organizations/organization";
 
   it("resolves the ERP module from the open route instead of an unrelated business-type fallback", () => {
     expect(getErpModuleForOrganizationPath(
@@ -282,9 +282,9 @@ describe("Inventory Management outward navigation", () => {
 });
 
 describe("Uniform Management module navigation", () => {
-  const organizationPath = "/dashboard/workspace/organizations/organization";
+  const organizationPath = "/workspace/workspace/organizations/organization";
 
-  it("registers a top-level module with a Dashboard entry and resolves its organization route", () => {
+  it("registers a top-level module with a ERP entry and resolves its organization route", () => {
     const uniformManagement = ERP_MODULES.find((module) => module.key === "uniform-management");
 
     expect(uniformManagement).toMatchObject({
@@ -292,7 +292,7 @@ describe("Uniform Management module navigation", () => {
       label: "Uniform Management",
       pathSegment: "uniform-management",
       children: [
-        { key: "dashboard", label: "Dashboard", pathSegment: "dashboard" },
+        { key: "erp", label: "ERP", pathSegment: "erp" },
         { key: "styles", label: "Uniform Styles", pathSegment: "styles" },
         { key: "people", label: "People", pathSegment: "people" },
         { key: "take-measurements", label: "Take Measurements", pathSegment: "take-measurements" },
@@ -301,7 +301,7 @@ describe("Uniform Management module navigation", () => {
     });
     expect(getErpModuleForBusinessTypeName("Uniform Management")?.key).toBe("uniform-management");
     expect(getErpModuleForOrganizationPath(
-      `${organizationPath}/uniform-management/dashboard`,
+      `${organizationPath}/uniform-management/workspace`,
       organizationPath,
     )?.key).toBe("uniform-management");
   });

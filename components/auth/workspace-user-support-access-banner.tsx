@@ -25,7 +25,7 @@ export default function WorkspaceUserSupportAccessBanner({
         </p>
       </div>
       <form
-        action={`/dashboard/${encodeURIComponent(workspaceId)}/support-access/end`}
+        action={`/workspace/${encodeURIComponent(workspaceId)}/support-access/end`}
         method="post"
       >
         <Button

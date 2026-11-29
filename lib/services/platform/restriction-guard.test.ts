@@ -34,7 +34,7 @@ describe("organization pricing-mode restrictions", () => {
 
     await expect(validateOrganizationAccess(
       { id: "internal-org-id", organization_id: "public-org-id", pricing_mode: "USER_BASED" },
-      "/dashboard/workspace-id/organizations/public-org-id/order-management/merchandising/order-summary",
+      "/workspace/workspace-id/organizations/public-org-id/order-management/merchandising/order-summary",
     )).resolves.toEqual([]);
 
     expect(mocks.getEffectiveSegmentRestrictions).not.toHaveBeenCalled();
@@ -53,7 +53,7 @@ describe("organization pricing-mode restrictions", () => {
 
     await expect(validateOrganizationAccess(
       { id: "internal-org-id", organization_id: "public-org-id", pricing_mode: "MODULE_BASED" },
-      "/dashboard/workspace-id/organizations/public-org-id/order-management/merchandising/order-summary",
+      "/workspace/workspace-id/organizations/public-org-id/order-management/merchandising/order-summary",
     )).rejects.toMatchObject({ digest: "NEXT_REDIRECT;replace" });
 
     expect(mocks.getEffectiveSegmentRestrictions).toHaveBeenCalledWith("internal-org-id", undefined);

@@ -99,7 +99,7 @@ describe("mobile OTP sign-in route", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       ok: true,
-      redirectTo: "/dashboard/organizations/create",
+      redirectTo: "/workspace/new-workspace/erp/organizations/create",
     });
     expect(createMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -172,7 +172,7 @@ describe("mobile OTP sign-in route", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       ok: true,
-      redirectTo: "/dashboard/organizations/create",
+      redirectTo: "/workspace/new-workspace/erp/organizations/create",
     });
     expect(createMock).toHaveBeenCalledWith(
       expect.objectContaining({

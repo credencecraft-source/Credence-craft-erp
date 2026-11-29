@@ -53,7 +53,7 @@ export function MasterRecordsExcelActions({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const historyUrl = `/dashboard/${workspaceId}/organizations/${organizationId}/admin/migration/import-history`;
+  const historyUrl = `/workspace/${workspaceId}/organizations/${organizationId}/admin/migration/import-history`;
 
   const downloadWorkbook = async (includeRecords = true) => {
     setError("");

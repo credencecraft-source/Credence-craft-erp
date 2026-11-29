@@ -180,10 +180,10 @@ export async function POST(request: Request) {
     const response = NextResponse.json({
       ok: true,
       redirectTo: isNewAccount
-        ? "/dashboard/organizations/create"
+        ? `/workspace/${user.workspace_id}/erp/organizations/create`
         : user.workspace_id
-          ? `/dashboard/${user.workspace_id}/home`
-          : "/dashboard",
+          ? `/workspace/${user.workspace_id}/home`
+          : "/workspace",
     });
     response.cookies.set({
       name: SESSION_COOKIE_NAME,

@@ -51,7 +51,7 @@ export async function createOrganizationInvitation(input: {
   if (membership?.is_active) throw new Error("This user is already a member of the organization.");
   const invitee = await prisma.workspaceUser.findUnique({
     where: { id: input.inviteeUserId },
-    select: { email: true },
+    select: { email: true, workspace_id: true },
   });
   if (!invitee) throw new Error("The invited workspace user was not found.");
   if (!invitee.email) {
@@ -78,7 +78,34 @@ export async function createOrganizationInvitation(input: {
     });
     return created;
   });
-  return invitation;
+  return { invitation, inviteeWorkspaceId: invitee.workspace_id };
+}
+
+export async function getOrganizationInvitationWorkspaceIdForUser(
+  userId: string,
+  token: string,
+) {
+  const invitation = await prisma.organizationInvitation.findUnique({
+    where: { token },
+    select: {
+      invitee_user_id: true,
+      status: true,
+      expires_at: true,
+      invitee: { select: { workspace_id: true } },
+    },
+  });
+
+  if (
+    !invitation ||
+    invitation.invitee_user_id !== userId ||
+    !invitation.invitee ||
+    invitation.status !== OrganizationInvitationStatus.PENDING ||
+    invitation.expires_at <= new Date()
+  ) {
+    return null;
+  }
+
+  return invitation.invitee.workspace_id;
 }
 
 export async function listPendingInvitations(userId: string) {

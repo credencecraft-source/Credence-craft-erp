@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/database/prisma-client";
 import { getErpModuleForBusinessTypeName } from "@/components/erp/erp-config-registry";
 import { isOrganizationTrialActive } from "@/lib/services/platform/organization-trial-service";
+import { buildSegmentRestrictionUrlPattern } from "@/lib/services/platform/segment-restriction-url-pattern";
 import { getEffectivePlansForOrganization } from "@/lib/services/platform/subscription-service";
 
 export type SegmentRestrictionInput = {
@@ -102,10 +103,6 @@ export async function createSegmentRestrictions(
     throw new Error("Restriction must belong to this business type's module.");
   }
 
-  const formattedMaster = normalize(masterModule);
-  const formattedMain = normalize(mainModule);
-  const formattedSub = normalize(subModule);
-  const formattedAction = normalize(actionLevel);
   const defaultMessage = `This feature is not available for the ${assignment.versionBusinessType.businessType.name} segment. Upgrade or contact your administrator to unlock ${masterModule} > ${mainModule} > ${subModule}.`;
 
   return prisma.$transaction(
@@ -116,7 +113,12 @@ export async function createSegmentRestrictions(
         main_module: mainModule,
         sub_module: subModule,
         action_level: actionLevel,
-        url_pattern: `/dashboard/*/organizations/*/${formattedMaster}/${formattedMain}/${formattedSub}/${formattedAction}`,
+        url_pattern: buildSegmentRestrictionUrlPattern({
+          masterModule,
+          mainModule,
+          subModule,
+          actionLevel,
+        }),
         restriction_type: input.restrictionType?.trim() || "block",
         custom_message: input.customMessage?.trim() || defaultMessage,
       },
@@ -172,7 +174,12 @@ export async function setSegmentRestrictionAssignment(
       main_module: source.main_module,
       sub_module: source.sub_module,
       action_level: source.action_level,
-      url_pattern: source.url_pattern,
+      url_pattern: buildSegmentRestrictionUrlPattern({
+        masterModule: source.master_module,
+        mainModule: source.main_module,
+        subModule: source.sub_module,
+        actionLevel: source.action_level,
+      }),
       restriction_type: source.restriction_type,
       custom_message: source.custom_message,
     },

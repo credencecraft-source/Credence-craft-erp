@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   requireSessionUser: vi.fn(),
   requireOrganizationContext: vi.fn(),
   requireOrganizationPermission: vi.fn(),
-  getPreventiveMaintenanceDashboard: vi.fn(),
+  getPreventiveMaintenanceERP: vi.fn(),
   registerMaintenanceAsset: vi.fn(),
   createPreventiveMaintenancePlan: vi.fn(),
   generateDueMaintenanceWorkOrders: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock("@/lib/services/asset-management/preventive-maintenance-service", () => 
       this.name = "PreventiveMaintenanceError";
     }
   },
-  getPreventiveMaintenanceDashboard: mocks.getPreventiveMaintenanceDashboard,
+  getPreventiveMaintenanceERP: mocks.getPreventiveMaintenanceERP,
   registerMaintenanceAsset: mocks.registerMaintenanceAsset,
   createPreventiveMaintenancePlan: mocks.createPreventiveMaintenancePlan,
   generateDueMaintenanceWorkOrders: mocks.generateDueMaintenanceWorkOrders,
@@ -44,16 +44,16 @@ describe("Preventive Maintenance API", () => {
     mocks.requireSessionUser.mockResolvedValue({ id: "user-1", full_name: "Operator", email: "operator@example.com" });
     mocks.requireOrganizationContext.mockResolvedValue({ id: "internal-org-1" });
     mocks.requireOrganizationPermission.mockResolvedValue({ organization_id: "internal-org-1", role: "OWNER" });
-    mocks.getPreventiveMaintenanceDashboard.mockResolvedValue({ assets: [], plans: [], workOrders: [] });
+    mocks.getPreventiveMaintenanceERP.mockResolvedValue({ assets: [], plans: [], workOrders: [] });
     mocks.registerMaintenanceAsset.mockResolvedValue({ id: "asset-1" });
   });
 
-  it("uses the authorized internal organization when loading the dashboard", async () => {
+  it("uses the authorized internal organization when loading the erp", async () => {
     const response = await GET(new Request("http://localhost/api/asset-management/preventive-maintenance?organizationId=public-org"));
 
     expect(response.status).toBe(200);
     expect(mocks.requireOrganizationContext).toHaveBeenCalledWith("user-1", "public-org");
-    expect(mocks.getPreventiveMaintenanceDashboard).toHaveBeenCalledWith("internal-org-1", "user-1");
+    expect(mocks.getPreventiveMaintenanceERP).toHaveBeenCalledWith("internal-org-1", "user-1");
   });
 
   it("authorizes mutations before calling a tenant-scoped service", async () => {
@@ -81,7 +81,7 @@ describe("Preventive Maintenance API", () => {
   });
 
   it("returns an internal failure without exposing unexpected exception details", async () => {
-    mocks.getPreventiveMaintenanceDashboard.mockRejectedValue(new Error("sensitive database diagnostic"));
+    mocks.getPreventiveMaintenanceERP.mockRejectedValue(new Error("sensitive database diagnostic"));
     const response = await GET(new Request("http://localhost/api/asset-management/preventive-maintenance?organizationId=public-org"));
 
     expect(response.status).toBe(500);
@@ -96,7 +96,7 @@ describe("Preventive Maintenance API", () => {
   });
 
   it("reports missing PM permission as forbidden", async () => {
-    mocks.getPreventiveMaintenanceDashboard.mockRejectedValue(new Error("Access denied: This role does not have the required permission."));
+    mocks.getPreventiveMaintenanceERP.mockRejectedValue(new Error("Access denied: This role does not have the required permission."));
     const response = await GET(new Request("http://localhost/api/asset-management/preventive-maintenance?organizationId=public-org"));
 
     expect(response.status).toBe(403);

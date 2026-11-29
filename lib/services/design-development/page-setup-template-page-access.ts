@@ -15,7 +15,7 @@ export async function requirePageSetupTemplatePageAccess(
 ) {
   const user = await requireSessionUser();
   if (!user.workspace_id || user.workspace_id !== workspaceId) {
-    redirect(user.workspace_id ? `/dashboard/${user.workspace_id}/home` : "/");
+    redirect(user.workspace_id ? `/workspace/${user.workspace_id}/home` : "/");
   }
   const organization = await requireOrganizationContext(user.id, organizationId);
   await requireOrganizationPermission(user.id, organization.organizationId, permission);

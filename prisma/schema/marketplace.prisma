@@ -1,0 +1,353 @@
+enum MarketplaceProviderType {
+  BRAND
+  FACTORY
+  RAW_MATERIAL_SUPPLIER
+  SERVICE_PROVIDER
+}
+
+enum MarketplaceCategory {
+  FINISHED_GOODS
+  RAW_MATERIAL
+  FACTORY_CAPACITY
+  SERVICE
+}
+
+enum MarketplaceListingStatus {
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MarketplaceRequirementStatus {
+  OPEN
+  CLOSED
+  ARCHIVED
+}
+
+enum MarketplaceInquiryStatus {
+  OPEN
+  RESPONDED
+  CLOSED
+}
+
+enum MarketplaceAcceptanceStatus {
+  PENDING
+  ACCEPTED
+  CANCELLED
+}
+
+enum MarketplaceSalesConfirmationStatus {
+  ISSUED
+  ACCEPTED
+  CANCELLED
+}
+
+enum MarketplacePurchaseOrderStatus {
+  SUBMITTED
+  ACKNOWLEDGED
+  CANCELLED
+}
+
+model MarketplaceAccount {
+  id                         String                           @id @default(cuid())
+  organization_id            String?                          @unique
+  display_name               String                           @db.VarChar(255)
+  email                      String?                          @db.VarChar(320)
+  mobile_number              String?                          @db.VarChar(50)
+  gst_number                 String?                          @db.VarChar(50)
+  address_line_1             String?                          @db.VarChar(255)
+  address_line_2             String?                          @db.VarChar(255)
+  city                       String?                          @db.VarChar(100)
+  state                      String?                          @db.VarChar(100)
+  country                    String?                          @db.VarChar(100)
+  postal_code                String?                          @db.VarChar(20)
+  company_profile            String?                          @db.Text
+  certifications_text        String?                          @db.Text
+  specialized_in_text        String?                          @db.Text
+  is_verified                Boolean                          @default(true)
+  total_manpower             Int?
+  skilled_manpower           Int?
+  production_lines           Int?
+  is_active                  Boolean                          @default(true)
+  created_by_user_id         String?
+  created_at                 DateTime                         @default(now())
+  updated_at                 DateTime                         @updatedAt
+  createdBy                  WorkspaceUser?                   @relation("MarketplaceAccountCreator", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  organization               Organization?                    @relation(fields: [organization_id], references: [id], onDelete: SetNull)
+  members                    MarketplaceAccountMember[]
+  listings                   MarketplaceListing[]
+  requirements               MarketplaceRequirement[]
+  sentInquiries              MarketplaceInquiry[]             @relation("MarketplaceInquirySenderAccount")
+  receivedInquiries          MarketplaceInquiry[]             @relation("MarketplaceInquiryRecipientAccount")
+  customerAcceptances        MarketplaceAcceptance[]           @relation("MarketplaceAcceptanceCustomer")
+  supplierAcceptances        MarketplaceAcceptance[]           @relation("MarketplaceAcceptanceSupplier")
+  supplierSalesConfirmations MarketplaceSalesConfirmation[]    @relation("MarketplaceSalesConfirmationSupplier")
+  customerSalesConfirmations MarketplaceSalesConfirmation[]    @relation("MarketplaceSalesConfirmationCustomer")
+  customerPurchaseOrders     MarketplacePurchaseOrder[]        @relation("MarketplacePurchaseOrderCustomer")
+  supplierPurchaseOrders     MarketplacePurchaseOrder[]        @relation("MarketplacePurchaseOrderSupplier")
+  factoryCatalogItems        MarketplaceFactoryCatalogItem[]
+  capacityEntries             MarketplaceFactoryCapacityEntry[]
+  auditEvents                MarketplaceAuditEvent[]
+
+  @@index([is_active, display_name])
+  @@map("marketplace_accounts")
+}
+
+model MarketplaceFactoryCapacityEntry {
+  id                     String            @id @default(cuid())
+  marketplace_account_id  String
+  capacity_month         DateTime          @db.Date
+  total_capacity         Decimal           @db.Decimal(14, 3)
+  booked_capacity        Decimal           @db.Decimal(14, 3)
+  capacity_quantity      Decimal           @db.Decimal(14, 3)
+  unit                   String            @db.VarChar(40)
+  notes                  String?           @db.VarChar(500)
+  created_at             DateTime          @default(now())
+  updated_at             DateTime          @updatedAt
+  account                MarketplaceAccount @relation(fields: [marketplace_account_id], references: [id], onDelete: Restrict)
+
+  @@unique([marketplace_account_id, capacity_month])
+  @@index([marketplace_account_id, capacity_month])
+  @@map("marketplace_factory_capacity_entries")
+}
+
+model MarketplaceAccountMember {
+  id                     String            @id @default(cuid())
+  marketplace_account_id String
+  workspace_user_id      String
+  can_manage             Boolean           @default(false)
+  is_active              Boolean           @default(true)
+  created_at             DateTime          @default(now())
+  updated_at             DateTime          @updatedAt
+  account                MarketplaceAccount @relation(fields: [marketplace_account_id], references: [id], onDelete: Restrict)
+  workspaceUser          WorkspaceUser     @relation(fields: [workspace_user_id], references: [id], onDelete: Restrict)
+
+  @@unique([marketplace_account_id, workspace_user_id])
+  @@index([workspace_user_id, is_active])
+  @@map("marketplace_account_members")
+}
+
+model MarketplaceAuditEvent {
+  id                     String            @id @default(cuid())
+  marketplace_account_id  String
+  user_id                String?
+  actor_id               String?           @db.VarChar(255)
+  source_context          String?           @db.VarChar(100)
+  request_id              String?           @db.VarChar(160)
+  before_data             Json?
+  after_data              Json?
+  changed_fields          Json?
+  module                 String            @default("MARKETPLACE") @db.VarChar(100)
+  action                 String            @db.VarChar(100)
+  entity_type            String?           @db.VarChar(150)
+  entity_id              String?           @db.VarChar(255)
+  details                Json?
+  created_at             DateTime          @default(now())
+  account                MarketplaceAccount @relation(fields: [marketplace_account_id], references: [id], onDelete: Restrict)
+  user                   WorkspaceUser?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([marketplace_account_id, created_at])
+  @@index([user_id, created_at])
+  @@map("marketplace_audit_events")
+}
+
+model MarketplaceListing {
+  id                     String                  @id @default(cuid())
+  legacy_organization_id String?                 @map("organization_id")
+  marketplace_account_id String
+  created_by_user_id     String
+  provider_type          MarketplaceProviderType
+  category               MarketplaceCategory
+  title                  String                  @db.VarChar(180)
+  description            String                  @db.Text
+  brand_name             String?                 @db.VarChar(120)
+  specifications         String?                 @db.Text
+  minimum_order_quantity Decimal?                @db.Decimal(14, 3)
+  unit                   String?                 @db.VarChar(40)
+  capacity_month         String?                 @db.VarChar(7)
+  capacity_quantity      Decimal?                @db.Decimal(14, 3)
+  price                  Decimal?                @db.Decimal(14, 2)
+  currency               String                  @default("INR") @db.Char(3)
+  location_city          String?                 @db.VarChar(100)
+  location_state         String?                 @db.VarChar(100)
+  location_country       String?                 @db.VarChar(100)
+  status                 MarketplaceListingStatus @default(PUBLISHED)
+  published_at           DateTime                @default(now())
+  created_at             DateTime                @default(now())
+  updated_at             DateTime                @updatedAt
+  account                MarketplaceAccount      @relation(fields: [marketplace_account_id], references: [id], onDelete: Restrict)
+  createdBy              WorkspaceUser           @relation("MarketplaceListingCreator", fields: [created_by_user_id], references: [id], onDelete: Restrict)
+  inquiries              MarketplaceInquiry[]
+  acceptances            MarketplaceAcceptance[]
+
+  @@index([status, category, created_at])
+  @@index([marketplace_account_id, status, created_at])
+  @@map("marketplace_listings")
+}
+
+model MarketplaceRequirement {
+  id                 String                       @id @default(cuid())
+  legacy_organization_id String?                  @map("organization_id")
+  marketplace_account_id String
+  created_by_user_id String
+  category           MarketplaceCategory
+  title              String                       @db.VarChar(180)
+  description        String                       @db.Text
+  required_quantity  Decimal?                     @db.Decimal(14, 3)
+  unit               String?                      @db.VarChar(40)
+  target_date        DateTime?                    @db.Date
+  location_city      String?                      @db.VarChar(100)
+  location_state     String?                      @db.VarChar(100)
+  location_country   String?                      @db.VarChar(100)
+  status             MarketplaceRequirementStatus @default(OPEN)
+  created_at         DateTime                     @default(now())
+  updated_at         DateTime                     @updatedAt
+  account            MarketplaceAccount           @relation(fields: [marketplace_account_id], references: [id], onDelete: Restrict)
+  createdBy          WorkspaceUser                @relation("MarketplaceRequirementCreator", fields: [created_by_user_id], references: [id], onDelete: Restrict)
+  inquiries          MarketplaceInquiry[]
+
+  @@index([status, category, created_at])
+  @@index([marketplace_account_id, status, created_at])
+  @@map("marketplace_requirements")
+}
+
+model MarketplaceInquiry {
+  id                      String                   @id @default(cuid())
+  legacy_organization_id String?                  @map("organization_id")
+  legacy_recipient_organization_id String?         @map("recipient_organization_id")
+  legacy_sender_organization_name String?          @map("sender_organization_name")
+  legacy_recipient_organization_name String?       @map("recipient_organization_name")
+  sender_account_id       String
+  recipient_account_id    String
+  created_by_user_id      String
+  listing_id              String?
+  requirement_id          String?
+  target_title            String                   @db.VarChar(180)
+  target_category         MarketplaceCategory
+  sender_account_name     String                   @db.VarChar(255)
+  recipient_account_name  String                   @db.VarChar(255)
+  message                 String                   @db.Text
+  response_message        String?                  @db.Text
+  responded_by_user_id    String?
+  responded_at            DateTime?
+  status                  MarketplaceInquiryStatus @default(OPEN)
+  created_at              DateTime                 @default(now())
+  updated_at              DateTime                 @updatedAt
+  senderAccount           MarketplaceAccount       @relation("MarketplaceInquirySenderAccount", fields: [sender_account_id], references: [id], onDelete: Restrict)
+  recipientAccount        MarketplaceAccount       @relation("MarketplaceInquiryRecipientAccount", fields: [recipient_account_id], references: [id], onDelete: Restrict)
+  createdBy               WorkspaceUser            @relation("MarketplaceInquiryCreator", fields: [created_by_user_id], references: [id], onDelete: Restrict)
+  respondedBy             WorkspaceUser?           @relation("MarketplaceInquiryResponder", fields: [responded_by_user_id], references: [id], onDelete: Restrict)
+  listing                 MarketplaceListing?      @relation(fields: [listing_id], references: [id], onDelete: Restrict)
+  requirement             MarketplaceRequirement?  @relation(fields: [requirement_id], references: [id], onDelete: Restrict)
+
+  @@index([sender_account_id, status, created_at])
+  @@index([recipient_account_id, status, created_at])
+  @@index([listing_id])
+  @@index([requirement_id])
+  @@map("marketplace_inquiries")
+}
+
+model MarketplaceAcceptance {
+  id                   String                     @id @default(cuid())
+  legacy_customer_org_id String?                   @map("customer_org_id")
+  legacy_supplier_org_id String?                   @map("supplier_org_id")
+  listing_id           String
+  customer_account_id  String
+  supplier_account_id  String
+  created_by_user_id   String
+  quantity             Decimal                    @db.Decimal(14, 3)
+  unit                 String                    @db.VarChar(40)
+  target_date          DateTime?                 @db.Date
+  customer_message     String                    @db.Text
+  status               MarketplaceAcceptanceStatus @default(PENDING)
+  created_at           DateTime                  @default(now())
+  updated_at           DateTime                  @updatedAt
+  listing              MarketplaceListing        @relation(fields: [listing_id], references: [id], onDelete: Restrict)
+  customerAccount      MarketplaceAccount        @relation("MarketplaceAcceptanceCustomer", fields: [customer_account_id], references: [id], onDelete: Restrict)
+  supplierAccount      MarketplaceAccount        @relation("MarketplaceAcceptanceSupplier", fields: [supplier_account_id], references: [id], onDelete: Restrict)
+  createdBy            WorkspaceUser             @relation("MarketplaceAcceptanceCreator", fields: [created_by_user_id], references: [id], onDelete: Restrict)
+  salesConfirmations   MarketplaceSalesConfirmation[]
+
+  @@unique([listing_id, customer_account_id])
+  @@index([customer_account_id, status, created_at])
+  @@index([supplier_account_id, status, created_at])
+  @@map("marketplace_acceptances")
+}
+
+model MarketplaceSalesConfirmation {
+  id                 String                           @id @default(cuid())
+  legacy_supplier_org_id String?                      @map("supplier_org_id")
+  legacy_customer_org_id String?                      @map("customer_org_id")
+  acceptance_id      String                           @unique
+  supplier_account_id String
+  customer_account_id String
+  issued_by_user_id  String
+  confirmation_number String                          @db.VarChar(80)
+  quantity           Decimal                          @db.Decimal(14, 3)
+  unit               String                           @db.VarChar(40)
+  price              Decimal                          @db.Decimal(14, 2)
+  currency           String                           @db.Char(3)
+  delivery_date      DateTime?                        @db.Date
+  terms              String                           @db.Text
+  status             MarketplaceSalesConfirmationStatus @default(ISSUED)
+  issued_at          DateTime                         @default(now())
+  created_at         DateTime                         @default(now())
+  updated_at         DateTime                         @updatedAt
+  acceptance         MarketplaceAcceptance            @relation(fields: [acceptance_id], references: [id], onDelete: Restrict)
+  supplierAccount    MarketplaceAccount              @relation("MarketplaceSalesConfirmationSupplier", fields: [supplier_account_id], references: [id], onDelete: Restrict)
+  customerAccount    MarketplaceAccount              @relation("MarketplaceSalesConfirmationCustomer", fields: [customer_account_id], references: [id], onDelete: Restrict)
+  issuedBy           WorkspaceUser                    @relation("MarketplaceSalesConfirmationIssuer", fields: [issued_by_user_id], references: [id], onDelete: Restrict)
+  purchaseOrders     MarketplacePurchaseOrder[]
+
+  @@unique([supplier_account_id, confirmation_number])
+  @@index([customer_account_id, status, issued_at])
+  @@map("marketplace_sales_confirmations")
+}
+
+model MarketplacePurchaseOrder {
+  id                 String                        @id @default(cuid())
+  legacy_customer_org_id String?                    @map("customer_org_id")
+  legacy_supplier_org_id String?                    @map("supplier_org_id")
+  confirmation_id    String                        @unique
+  customer_account_id String
+  supplier_account_id String
+  submitted_by_user_id String
+  purchase_order_number String                      @db.VarChar(80)
+  quantity           Decimal                       @db.Decimal(14, 3)
+  unit               String                        @db.VarChar(40)
+  price              Decimal                       @db.Decimal(14, 2)
+  currency           String                        @db.Char(3)
+  delivery_date      DateTime?                     @db.Date
+  notes              String                        @db.Text
+  status             MarketplacePurchaseOrderStatus @default(SUBMITTED)
+  submitted_at       DateTime                      @default(now())
+  created_at         DateTime                      @default(now())
+  updated_at         DateTime                      @updatedAt
+  confirmation       MarketplaceSalesConfirmation @relation(fields: [confirmation_id], references: [id], onDelete: Restrict)
+  customerAccount    MarketplaceAccount            @relation("MarketplacePurchaseOrderCustomer", fields: [customer_account_id], references: [id], onDelete: Restrict)
+  supplierAccount    MarketplaceAccount            @relation("MarketplacePurchaseOrderSupplier", fields: [supplier_account_id], references: [id], onDelete: Restrict)
+  submittedBy        WorkspaceUser                 @relation("MarketplacePurchaseOrderSubmitter", fields: [submitted_by_user_id], references: [id], onDelete: Restrict)
+
+  @@unique([customer_account_id, purchase_order_number])
+  @@index([supplier_account_id, status, submitted_at])
+  @@map("marketplace_purchase_orders")
+}
+
+model MarketplaceFactoryCatalogItem {
+  id                 String        @id @default(cuid())
+  legacy_organization_id String?   @map("organization_id")
+  marketplace_account_id String
+  created_by_user_id String
+  category           String        @db.VarChar(100)
+  subcategory        String        @db.VarChar(100)
+  gender             String        @db.VarChar(20)
+  style_name         String        @db.VarChar(180)
+  photo_data         Bytes?        @db.ByteA
+  photo_content_type String?       @db.VarChar(20)
+  created_at         DateTime      @default(now())
+  updated_at         DateTime      @updatedAt
+  account            MarketplaceAccount @relation(fields: [marketplace_account_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy          WorkspaceUser @relation("MarketplaceFactoryCatalogCreator", fields: [created_by_user_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([marketplace_account_id, created_at])
+  @@map("marketplace_factory_catalog_items")
+}

@@ -11,7 +11,7 @@ You are the ERP Application Engineer for this repository. Deliver focused, produ
 ## Repository Context
 - The application uses Next.js 16 App Router, React 19, TypeScript, Tailwind CSS, and Prisma 6.
 - Prisma schema files live under `prisma/schema/`, and the shared client is under `lib/database/prisma-client.ts`.
-- Organization modules live under `app/dashboard/[workspaceId]/organizations/[organizationId]/`; APIs live under `app/api/`; domain services live under `lib/services/<domain>/`.
+- Organization modules live under `app/workspace/[workspaceId]/organizations/[organizationId]/`; APIs live under `app/api/`; domain services live under `lib/services/<domain>/`.
 - Reuse `components/erp/erp-config-registry.ts`, `lib/master-data/master-data-registry.ts`, organization context and permission services, report components, and shared `components/ui/` primitives.
 - `AGENTS.md` contains generated Next.js instructions. Preserve that generated block and read the relevant documentation under `node_modules/next/dist/docs/` before changing Next.js behavior.
 
@@ -32,6 +32,16 @@ You are the ERP Application Engineer for this repository. Deliver focused, produ
 - Keep Merchandising and Purchase under Order Management only; keep master records under Settings/Master Data.
 - Do not invent duplicate modules, registries, submodules, dashboard cards, links, or workflows that the user has not requested.
 - Preserve the existing module selector and show only the selected module's direct sidebar links.
+
+## Marketplace Role And Catalog Semantics
+- Marketplace has two distinct top-level work modes. Interpret the labels by user intent, not by the mode slug: **I Need a Factory** (`mode=factory`) is the brand/buyer seeking a factory to make its own-brand products; **I Need Orders** (`mode=order`) is the factory seeking buyer orders.
+- In **I Need a Factory**, **My Styles** means the buyer's own designs/styles and product requirements that it wants a factory to produce. It is buyer-owned demand, not the factory's catalog or capacity listing.
+- In **I Need Orders**, show **Factory Catalog** instead of **My Styles**. It is the factory-owned catalog of products/styles it can produce and wants to showcase to buyers. It is not buyer demand, a quotation, a purchase order, or a generic factory listing. Keep the two catalogs' ownership, purpose, actions, and displayed data distinct.
+- Factory Catalog records are separate Marketplace data with category, subcategory, gender, style name, and product photo. Use tenant-authorized add, detail, edit, and confirmed-delete flows; do not store them as capacity listings or ERP merchandising styles.
+- Treat the mode switch as a change of Marketplace persona and workflow. Audit every sidebar label, dashboard metric/action, Profile section, create action, quotation, and PO view for the selected persona. Never expose a buyer-only action (such as publishing a buyer requirement) as a factory action, or a factory-only capability action as a buyer action.
+- In **I Need a Factory**, quotations are quotations received from factories; show quotation identifiers and statuses only where supported by the actual Marketplace quotation lifecycle. Do not relabel an acceptance, sales confirmation, or PO as a quotation just to populate the view. Preserve each record's actual role, direction, and lifecycle status.
+- Profile sections must follow the selected persona: buyer/brand sections are Brand Name, Address, Products, and Company Profile; factory sections are Factory Details, Address & GST, Products, Certifications, Manpower & Capacity, and Specialized In. Display only fields backed by authorized Marketplace/Organization data; show a clear not-recorded state for unsupported data, and do not invent values.
+- Keep Marketplace catalog, style, quotation, acceptance, and PO behavior within the Marketplace domain and its existing Marketplace schema/services plus the authorized Organization identity. Do not silently substitute ERP Merchandising styles, BOMs, procurement POs, inventory, or unrelated ERP masters. If the required distinct Marketplace catalog record or lifecycle is not represented by the existing schema/service, report the gap; do not impersonate it with another record type or add schema without approval.
 
 ## Master Page Standard
 - The Settings > Masters index shows only simple buttons for each confirmed master type.

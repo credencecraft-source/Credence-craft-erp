@@ -9,6 +9,6 @@
   name them for their exact responsibility.
 - Use lowercase kebab-case for business folders.
 - Keep organization modules under
-  `app/dashboard/[workspaceId]/organizations/[organizationId]/`.
+  `app/workspace/[workspaceId]/organizations/[organizationId]/`.
 - Keep order work under `order-management/merchandising/order/`, approval work
   under `approvals/`, and organization configuration under `settings/`.

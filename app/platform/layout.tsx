@@ -102,7 +102,7 @@ export default async function PlatformRootLayout({
             <span>Home</span>
           </Link>
           <Link
-            href="/dashboard"
+            href="/workspace"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-lg border border-[var(--erp-brand-soft)] bg-[var(--erp-brand-soft)] px-3 py-2 text-xs font-semibold text-[var(--erp-brand)] hover:bg-[var(--erp-brand-soft)]"

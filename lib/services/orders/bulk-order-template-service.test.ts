@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import XlsxPopulate from "xlsx-populate";
 import * as XLSX from "xlsx";
-import { parseBulkOrderFile } from "@/app/dashboard/[workspaceId]/organizations/[organizationId]/order-management/merchandising/bulk-order-creation/_page-content/bulk-order-template";
+import { parseBulkOrderFile } from "@/app/workspace/[workspaceId]/erp/organizations/[organizationId]/order-management/merchandising/bulk-order-creation/_page-content/bulk-order-template";
 import { createBulkOrderTemplate } from "./bulk-order-template-service";
 
 describe("createBulkOrderTemplate", () => {

@@ -13,3 +13,25 @@
   asks not to:
 
   `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
+
+## Advanced delivery property
+
+- Once an end-to-end delivery task is authorized, execute implementation,
+  focused validation, migration-safety review, full QA, commit, and push
+  without redundant approval prompts or scope debates.
+- Never touch live production databases, delete Neon branches, commit `.env`
+  or secret files, push directly to production, or force-push.
+- Keep `/marketplace` and `/marketplace/factories/[id]` isolated from ERP
+  sidebars, workspace shells, and internal role/CTO controls. Use the compact
+  `atelier-gold` palette and route factory selection to the full-page profile.
+- Project only public-safe fields on unauthenticated public routes and preserve
+  tenant isolation elsewhere.
+- Audit migration ordering, dependencies, backfills, `NOT NULL` guards, cascade
+  behavior, and destructive SQL before migration changes. Never validate or
+  replay against production or an unverified database.
+- Run `npx prisma validate` and full `npm run qa` before delivery; use
+  `NODE_OPTIONS="--max-old-space-size=3072"` if memory pressure requires it.
+- If disposable migration replay is unavailable, fix SQL ordering and safety
+  guards, run validation and QA, and report the replay limitation.
+- Stage intended changes with `git add -A` while excluding secrets, commit
+  clearly, and push only to the confirmed test-branch remote.

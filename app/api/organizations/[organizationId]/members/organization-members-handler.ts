@@ -28,8 +28,8 @@ export async function POST(request: Request, context: { params: Promise<{ organi
       return NextResponse.json({ error: "A valid workspace user ID and organization role are required." }, { status: 400 });
     }
 
-    const invitation = await createOrganizationInvitation({ organizationId, inviteeUserId: workspaceUserId, role, invitedByUserId: user.id });
-    return NextResponse.json({ invitation, inviteUrl: `${new URL(request.url).origin}/dashboard/invitations/${invitation.token}` }, { status: 201 });
+    const { invitation, inviteeWorkspaceId } = await createOrganizationInvitation({ organizationId, inviteeUserId: workspaceUserId, role, invitedByUserId: user.id });
+    return NextResponse.json({ invitation, inviteUrl: `${new URL(request.url).origin}/workspace/${inviteeWorkspaceId}/erp/invitations/${invitation.token}` }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to add organization member.";
     return NextResponse.json({ error: message }, { status: 400 });

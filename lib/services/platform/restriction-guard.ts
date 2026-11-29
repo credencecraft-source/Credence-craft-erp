@@ -13,8 +13,8 @@ export async function validateOrganizationAccess(
 
   try {
     const segments = currentPath.split("/").filter(Boolean);
-    const dashboardIndex = segments.indexOf("dashboard");
-    const workspaceId = dashboardIndex !== -1 ? segments[dashboardIndex + 1] : "";
+    const workspaceIndex = segments.indexOf("workspace");
+    const workspaceId = workspaceIndex !== -1 ? segments[workspaceIndex + 1] : "";
 
     const orgIndex = segments.indexOf("organizations");
     const moduleSegments = orgIndex !== -1 ? segments.slice(orgIndex + 2) : [];
@@ -38,8 +38,8 @@ export async function validateOrganizationAccess(
           }
 
           const redirectUrl = workspaceId
-            ? `/dashboard/${workspaceId}/organizations/${organization.organization_id}/access-blocked?message=${encodeURIComponent(blockMessage)}`
-            : `/dashboard/organizations/${organization.organization_id}/access-blocked?message=${encodeURIComponent(blockMessage)}`;
+            ? `/workspace/${workspaceId}/organizations/${organization.organization_id}/access-blocked?message=${encodeURIComponent(blockMessage)}`
+            : `/workspace/organizations/${organization.organization_id}/access-blocked?message=${encodeURIComponent(blockMessage)}`;
             
           redirect(redirectUrl);
         }
