@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -19,6 +19,7 @@ import {
   filterLeadsByAssignmentQueue,
   type LeadAssignmentQueue,
 } from "./platform-lead-queue";
+import { filterLeadRecordsBySearch } from "./platform-lead-search";
 import {
   formatIndianMobileNumber,
   normalizeIndianMobileNumber,
@@ -45,6 +46,7 @@ type PlatformLead = {
   stage: string;
   nature_of_business: string | null;
   quick_note: string | null;
+  other: string | null;
   assigned_sales_manager_id: string | null;
   assignedSalesManager: { id: string; full_name: string; email: string } | null;
   created_at: string;
@@ -62,11 +64,12 @@ const LEAD_FIELDS = [
   { key: "mobile", label: "Mobile" },
   { key: "company_name", label: "Company name" },
   { key: "city", label: "City" },
+  { key: "other", label: "Other" },
   { key: "created_at", label: "Added date & time" },
   { key: "source", label: "Source" },
   { key: "stage", label: "Stage" },
 ];
-const LEAD_REPORT_LEGACY_FIELDS = ["email"];
+const LEAD_REPORT_LEGACY_FIELDS = ["email", "other"];
 
 const MAX_BULK_STAGE_LEADS = 500;
 
@@ -421,6 +424,14 @@ function LeadEditor({
             <Input label="Company name" maxLength={255} value={companyName} onChange={(event) => setCompanyName(event.target.value)} />
             <Input label="City" maxLength={120} value={city} onChange={(event) => setCity(event.target.value)} />
             <Input label="Source" maxLength={120} value={source} onChange={(event) => setSource(event.target.value)} placeholder="e.g. Website, referral, event" />
+            {lead && (
+              <div className="min-w-0 md:col-span-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Other</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">
+                  {lead.other || "—"}
+                </p>
+              </div>
+            )}
             </div>
           </section>}
           {detailsTab === "activity" && <section className="space-y-4">
@@ -579,6 +590,9 @@ export default function PlatformLeadsWorkspace({
     "Need To Call" | "Not Picked" | "Call Back Later"
   >("Need To Call");
   const [activeTab, setActiveTab] = useState<LeadTab>("THIRD_PARTY");
+  const [leadSearchQuery, setLeadSearchQuery] = useState("");
+  const deferredLeadSearchQuery = useDeferredValue(leadSearchQuery);
+  const hasLeadSearchQuery = Boolean(deferredLeadSearchQuery.trim());
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
   const [movingSelectedLeads, setMovingSelectedLeads] = useState(false);
   const [stageMovementMessage, setStageMovementMessage] = useState("");
@@ -776,6 +790,7 @@ export default function PlatformLeadsWorkspace({
         assignedSalesManager: null,
         campaign_date: null,
         last_campaign_date: null,
+        other: null,
         created_at: user.created_at,
         updated_at: user.last_login_at,
         recordType: "APP_LOGIN" as const,
@@ -803,6 +818,21 @@ export default function PlatformLeadsWorkspace({
       })
       .map((lead) => ({ ...lead, recordType: "THIRD_PARTY" as const }));
   }, [activeTab, appLogins, callFollowUpFilter, queueLeads, stageFilter]);
+  const allLeadCategoryRows = useMemo(
+    () => queueLeads.map((lead) => ({ ...lead, recordType: "THIRD_PARTY" as const })),
+    [queueLeads],
+  );
+  const displayedLeads = useMemo(() => {
+    if (!hasLeadSearchQuery) return filteredLeads;
+    const searchableRows = activeTab === "APP_LOGIN" ? filteredLeads : allLeadCategoryRows;
+    return filterLeadRecordsBySearch(searchableRows, deferredLeadSearchQuery);
+  }, [
+    activeTab,
+    allLeadCategoryRows,
+    deferredLeadSearchQuery,
+    filteredLeads,
+    hasLeadSearchQuery,
+  ]);
   const leadCountsByStage = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const lead of queueLeads) {
@@ -1632,6 +1662,7 @@ export default function PlatformLeadsWorkspace({
                 onChange={(value) => {
                   const nextTab = value as LeadTab;
                   setActiveTab(nextTab);
+                  setLeadSearchQuery("");
                   setStageFilter("ALL");
                   setCallFollowUpFilter("Need To Call");
                   setSelectedLeadIds([]);
@@ -1641,7 +1672,21 @@ export default function PlatformLeadsWorkspace({
                 ariaLabel="Lead categories"
               />
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+              <div className="w-full min-w-0 sm:w-56">
+                <Input
+                  type="search"
+                  aria-label={activeTab === "APP_LOGIN" ? "Search workspace accounts" : "Search all leads"}
+                  placeholder={activeTab === "APP_LOGIN" ? "Search accounts..." : "Search all leads..."}
+                  value={leadSearchQuery}
+                  onChange={(event) => {
+                    setLeadSearchQuery(event.target.value);
+                    setSelectedLeadIds([]);
+                    setStageMovementError("");
+                  }}
+                  className="h-9 py-2"
+                />
+              </div>
               {canManageSalesTeam && (
                 <Link
                   href="/platform/leads/sales-team"
@@ -1651,7 +1696,9 @@ export default function PlatformLeadsWorkspace({
                 </Link>
               )}
               {leadActivityButton}
-              <p className="text-xs text-slate-500">{filteredLeads.length} records</p>
+              <p className="text-xs text-slate-500">
+                {displayedLeads.length} {hasLeadSearchQuery ? "matches" : "records"}
+              </p>
           {!isSalesManager && <Button
             type="button"
             variant="secondary"
@@ -1775,7 +1822,7 @@ export default function PlatformLeadsWorkspace({
 
       <div className={`flex min-h-0 flex-1 flex-col gap-3 overflow-hidden ${selectedLeadId ? "" : "lg:flex-row"}`}>
         {!selectedLeadId && <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-          {showSalesManagerQueues && activeTab === "THIRD_PARTY" && (
+          {!hasLeadSearchQuery && showSalesManagerQueues && activeTab === "THIRD_PARTY" && (
             <Tabs
               tabs={[
                 ...(!isSalesManager
@@ -1827,7 +1874,7 @@ export default function PlatformLeadsWorkspace({
               compact
             />
           )}
-          {activeTab === "THIRD_PARTY" && (
+          {!hasLeadSearchQuery && activeTab === "THIRD_PARTY" && (
             <Tabs
               tabs={filterLeadStageTabs(
                 leadStageTabs,
@@ -1858,7 +1905,7 @@ export default function PlatformLeadsWorkspace({
               cardStyle
             />
           )}
-          {activeTab !== "APP_LOGIN" && activeTab !== "THIRD_PARTY" && (
+          {!hasLeadSearchQuery && activeTab !== "APP_LOGIN" && activeTab !== "THIRD_PARTY" && (
             <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter leads by status">
               <Button
                 type="button"
@@ -1904,7 +1951,7 @@ export default function PlatformLeadsWorkspace({
                 ))}
             </div>
           )}
-          {activeTab === "THIRD_PARTY" && stageFilter === "NEED_TO_CALL" && (
+          {!hasLeadSearchQuery && activeTab === "THIRD_PARTY" && stageFilter === "NEED_TO_CALL" && (
             <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Need To Call statuses">
               {PLATFORM_LEAD_VERIFIED_NEED_TO_CALL_STAGES.map((stage) => (
                 <Button
@@ -1925,17 +1972,20 @@ export default function PlatformLeadsWorkspace({
             </div>
           )}
           <ReportGrid
-            title={tabs.find((tab) => tab.id === activeTab)?.label ?? "Leads"}
-            records={filteredLeads}
+            title={hasLeadSearchQuery && activeTab !== "APP_LOGIN"
+              ? "Search results across lead categories"
+              : tabs.find((tab) => tab.id === activeTab)?.label ?? "Leads"}
+            records={displayedLeads}
             fields={LEAD_FIELDS}
             visibleFields={visibleFields}
             onVisibleFieldsChange={changeVisibleFields}
-            storageKey="platform-leads-report-columns-v3"
-            legacyStorageKey="platform-leads-report-columns-v2"
+            storageKey="platform-leads-report-columns-v4"
+            legacyStorageKey="platform-leads-report-columns-v3"
             legacyFieldsToAdd={LEAD_REPORT_LEGACY_FIELDS}
             rowIdSelector={(lead) => lead.id}
-            selectedIds={activeTab === "THIRD_PARTY" ? selectedLeadIds : []}
-            selectable={activeTab === "THIRD_PARTY" && !isSalesManager}
+            selectedIds={activeTab === "THIRD_PARTY" && !hasLeadSearchQuery ? selectedLeadIds : []}
+            selectable={activeTab === "THIRD_PARTY" && !isSalesManager && !hasLeadSearchQuery}
+            showSearch={false}
             onToggleRowSelection={(leadId, checked) => {
               setStageMovementError("");
               setSelectedLeadIds((current) => {
@@ -1951,15 +2001,15 @@ export default function PlatformLeadsWorkspace({
             onToggleSelectAll={(checked) => {
               setStageMovementError("");
               setSelectedLeadIds(checked
-                ? filteredLeads.slice(0, MAX_BULK_STAGE_LEADS).map((lead) => lead.id)
+                ? displayedLeads.slice(0, MAX_BULK_STAGE_LEADS).map((lead) => lead.id)
                 : []);
-              if (checked && filteredLeads.length > MAX_BULK_STAGE_LEADS) {
+              if (checked && displayedLeads.length > MAX_BULK_STAGE_LEADS) {
                 setStageMovementError(
                   `Only the first ${MAX_BULK_STAGE_LEADS} visible leads were selected for bulk status changes.`,
                 );
               }
             }}
-            toolbarActions={activeTab === "THIRD_PARTY" ? (
+            toolbarActions={activeTab === "THIRD_PARTY" && !hasLeadSearchQuery ? (
               <>
                 {canCreateCampaignFromLeads && (
                   <Button
@@ -2093,9 +2143,13 @@ export default function PlatformLeadsWorkspace({
                 </div>
               );
             }}
-            onNewOrder={activeTab === "THIRD_PARTY" ? openNewLead : undefined}
+            onNewOrder={activeTab === "THIRD_PARTY" && !hasLeadSearchQuery ? openNewLead : undefined}
             newActionLabel="Add lead"
-            emptyMessage={activeTab === "APP_LOGIN" ? "No workspace accounts have logged in yet." : "No leads match this category."}
+            emptyMessage={hasLeadSearchQuery
+              ? "No records match your search."
+              : activeTab === "APP_LOGIN"
+                ? "No workspace accounts have logged in yet."
+                : "No leads match this category."}
             renderCell={(fieldKey, lead) => {
               if (fieldKey === "created_at") {
                 return lead.created_at

@@ -719,6 +719,7 @@ model PlatformLead {
   stage                     String                                     @default("1-new") @db.VarChar(80)
   nature_of_business        String?                                    @db.VarChar(2000)
   quick_note                String?                                    @db.VarChar(2000)
+  other                     String?                                    @db.Text
   created_at                DateTime                                   @default(now())
   updated_at                DateTime                                   @updatedAt
   supportTickets            SupportTicket[]

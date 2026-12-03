@@ -34,6 +34,7 @@ export type PlatformLeadInput = {
   stage: string;
   natureOfBusiness?: string;
   quickNote?: string;
+  other?: string;
 };
 
 const MAX_IMPORTED_LEADS = 500;
@@ -50,6 +51,7 @@ function normalizePlatformLeadInput(input: PlatformLeadInput) {
   const stage = input.stage.trim();
   const natureOfBusiness = input.natureOfBusiness?.trim() ?? "";
   const quickNote = normalizeUppercase(input.quickNote?.trim() ?? "");
+  const other = input.other === undefined ? undefined : normalizeUppercase(input.other.trim());
 
   if (name.length < 2 || name.length > 255) {
     throw new Error("Enter a name between 2 and 255 characters.");
@@ -75,6 +77,12 @@ function normalizePlatformLeadInput(input: PlatformLeadInput) {
   if (quickNote.length > 2000) {
     throw new Error("Quick note must be 2000 characters or fewer.");
   }
+  if (
+    other !== undefined
+    && new TextEncoder().encode(other).byteLength > GOOGLE_SHEETS_RESPONSE_MAX_BYTES
+  ) {
+    throw new Error("Other lead data must be 2 MB or smaller.");
+  }
   if (!PLATFORM_LEAD_STAGES.includes(stage as PlatformLeadStage)) {
     throw new Error("Select a valid lead stage.");
   }
@@ -89,6 +97,7 @@ function normalizePlatformLeadInput(input: PlatformLeadInput) {
     stage: stage as PlatformLeadStage,
     nature_of_business: natureOfBusiness || null,
     ...(input.quickNote === undefined ? {} : { quick_note: quickNote || null }),
+    ...(other === undefined ? {} : { other: other || null }),
   };
 }
 
@@ -107,6 +116,9 @@ function readGoogleSheetsLeads(payload: unknown): PlatformLeadInput[] {
 
   const response = payload as Record<string, unknown>;
   if (response.ok !== true || !Array.isArray(response.leads)) {
+    if (response.code === "MISSING_REQUIRED_HEADERS") {
+      throw new Error("Add a header row with Name and at least one Email or Mobile column to the Google Sheet.");
+    }
     throw new Error("Google Sheets could not provide lead data. Check that the Apps Script is saved and redeployed.");
   }
   if (response.leads.length > MAX_IMPORTED_LEADS) {
@@ -143,6 +155,7 @@ function readGoogleSheetsLeads(payload: unknown): PlatformLeadInput[] {
       source: normalizeUppercase(readText("source") || "Google Sheets"),
       stage: "1-new",
       natureOfBusiness: normalizeUppercase(readText("natureOfBusiness")),
+      other: normalizeUppercase(readText("other")),
     }];
   });
 }
@@ -473,6 +486,7 @@ export async function updatePlatformLead(leadId: string, input: PlatformLeadInpu
       normalized.stage !== existing.stage ? "stage" : null,
       normalized.nature_of_business !== existing.nature_of_business ? "natureOfBusiness" : null,
       normalized.quick_note !== undefined && normalized.quick_note !== existing.quick_note ? "quickNote" : null,
+      normalized.other !== undefined && normalized.other !== existing.other ? "other" : null,
     ].filter((field): field is string => field !== null);
     await transaction.platformAuditEvent.create({
       data: {
@@ -821,6 +835,7 @@ export async function listPlatformLeadActivityPage(cursor?: string) {
         source: "source",
         natureOfBusiness: "business details",
         quickNote: "quick note",
+        other: "other details",
       };
       const changedLabels = changedFields
         .map((field) => fieldLabels[field])

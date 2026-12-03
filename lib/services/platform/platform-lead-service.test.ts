@@ -845,14 +845,15 @@ describe("platform lead management", () => {
       .rejects.toThrow("Quick note must be 2000 characters or fewer.");
 
     findLeadMock
-      .mockResolvedValueOnce({ id: "lead-1", quick_note: "EXISTING NOTE" })
-      .mockResolvedValueOnce({ id: "lead-1", quick_note: "EXISTING NOTE" });
+      .mockResolvedValueOnce({ id: "lead-1", quick_note: "EXISTING NOTE", other: "EXISTING, VALUES" })
+      .mockResolvedValueOnce({ id: "lead-1", quick_note: "EXISTING NOTE", other: "EXISTING, VALUES" });
     updateLeadStagesMock.mockResolvedValue({ count: 1 });
     await updatePlatformLead("lead-1", validInput);
     expect(updateLeadStagesMock).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: "lead-1" },
       data: expect.not.objectContaining({ quick_note: expect.anything() }),
     }));
+    expect(Object.prototype.hasOwnProperty.call(updateLeadStagesMock.mock.calls[0][0].data, "other")).toBe(false);
   });
 
   it("imports validated rows and audits every created lead", async () => {
@@ -895,7 +896,13 @@ describe("platform lead management", () => {
       ok: true,
       leads: [
         { ...validInput, name: "Taylor Reed", mobile: "p:+91 98765-43210" },
-        { ...validInput, name: "Morgan Lee", email: "morgan@example.com", mobile: "+919812345678" },
+        {
+          ...validInput,
+          name: "Morgan Lee",
+          email: "morgan@example.com",
+          mobile: "+919812345678",
+          other: "Less than 10000, Own Brand",
+        },
         { ...validInput, name: "Morgan Duplicate", email: "morgan@example.com", mobile: "+919812345678" },
         { ...validInput, name: "<test lead: dummy data for full_name>", mobile: "p:<test lead: dummy data for phone_number>" },
       ],
@@ -918,6 +925,7 @@ describe("platform lead management", () => {
         email: "morgan@example.com",
         mobile: "919812345678",
         stage: "1-new",
+        other: "LESS THAN 10000, OWN BRAND",
       }),
     ]);
     expect(createAuditEventsMock.mock.calls[0][0].data[0]).toMatchObject({
@@ -987,6 +995,20 @@ describe("platform lead management", () => {
     await expect(testPlatformGoogleSheetsLeadConnection(
       "https://script.google.com/macros/s/deployment-id/exec",
     )).rejects.toThrow("Google Sheets could not provide lead data. Check that the Apps Script is saved and redeployed.");
+  });
+
+  it("explains that Google Sheets needs contact headers", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      ok: false,
+      code: "MISSING_REQUIRED_HEADERS",
+      error: "The first row must include a Name header and at least one Email or Mobile header.",
+    }), { status: 200 })));
+
+    await expect(testPlatformGoogleSheetsLeadConnection(
+      "https://script.google.com/macros/s/deployment-id/exec",
+    )).rejects.toThrow(
+      "Add a header row with Name and at least one Email or Mobile column to the Google Sheet.",
+    );
   });
 
   it("explains when the Apps Script deployment returns an HTML page instead of JSON", async () => {

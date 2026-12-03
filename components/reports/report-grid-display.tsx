@@ -78,6 +78,7 @@ interface ReportGridProps<T> {
   cardColumns?: 1 | 2 | 3;
   cardBadge?: (record: T) => ReactNode;
   toolbarActions?: ReactNode;
+  showSearch?: boolean;
   onSearchQueryChange?: (query: string) => void;
   onColumnFiltersChange?: (filters: Record<string, { operator: FilterOperator; value: string }>) => void;
   serverSideSearch?: boolean;
@@ -136,6 +137,7 @@ function ReportGridImplementation<T>({
   cardColumns = 3,
   cardBadge,
   toolbarActions,
+  showSearch = true,
   onSearchQueryChange,
   onColumnFiltersChange,
   serverSideSearch = false,
@@ -360,12 +362,14 @@ function ReportGridImplementation<T>({
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          <Input
-            placeholder="Search report..."
-            value={searchQuery}
-            onChange={handleSearchChange}
-            className="w-48 h-7 text-[11px] py-1 px-2"
-          />
+          {showSearch && (
+            <Input
+              placeholder="Search report..."
+              value={searchQuery}
+              onChange={handleSearchChange}
+              className="w-48 h-7 text-[11px] py-1 px-2"
+            />
+          )}
 
           {/* FILTER BUTTON WITH BADGE */}
           <Button
