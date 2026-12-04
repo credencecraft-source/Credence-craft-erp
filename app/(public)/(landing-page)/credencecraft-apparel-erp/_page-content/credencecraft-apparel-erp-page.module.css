@@ -1,0 +1,370 @@
+.pageContent {
+  position: relative;
+  isolation: isolate;
+  background-image:
+    radial-gradient(
+      ellipse at 0% 0%,
+      color-mix(in srgb, var(--erp-brand-soft) 85%, transparent),
+      transparent 22rem
+    ),
+    radial-gradient(
+      ellipse at 100% 12%,
+      color-mix(in srgb, var(--erp-brand-soft) 72%, transparent),
+      transparent 24rem
+    );
+}
+
+.heroCopy {
+  position: relative;
+  z-index: 1;
+  margin-inline: auto;
+  max-width: 58rem;
+  text-align: center;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--erp-brand);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  line-height: 1.25rem;
+  text-transform: uppercase;
+}
+
+.eyebrow::before,
+.eyebrow::after {
+  width: 3.25rem;
+  height: 1px;
+  background-color: color-mix(in srgb, var(--erp-brand) 68%, transparent);
+  content: "";
+}
+
+.heroHeading {
+  margin-top: 0.75rem;
+  color: var(--erp-text);
+  font-size: clamp(2.15rem, 4vw, 3.25rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+
+.heroHeading > span {
+  display: block;
+}
+
+.headlineHighlight {
+  color: var(--erp-brand);
+}
+
+.supportingText {
+  max-width: 51rem;
+  margin: 0.875rem auto 0;
+  color: var(--erp-muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.ecosystemDiagram {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: center;
+  margin-top: 2.5rem;
+}
+
+.moduleColumn {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.moduleHeading {
+  color: var(--erp-brand);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.25rem;
+  text-transform: uppercase;
+}
+
+.moduleList {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.moduleCard {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  min-width: 0;
+  min-height: 3.75rem;
+  grid-template-columns: 2.5rem 1px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--erp-brand) 14%, var(--erp-border));
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--erp-surface) 94%, var(--erp-brand-soft));
+  box-shadow: var(--erp-shadow);
+}
+
+.moduleIcon {
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  background-color: var(--erp-brand-soft);
+  color: var(--erp-brand);
+}
+
+.moduleDivider {
+  width: 1px;
+  height: 2rem;
+  background-color: color-mix(in srgb, var(--erp-brand) 45%, transparent);
+}
+
+.moduleCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.0625rem;
+}
+
+.moduleTitle {
+  overflow: hidden;
+  color: var(--erp-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  text-overflow: ellipsis;
+}
+
+.moduleDescription {
+  overflow: hidden;
+  color: var(--erp-muted);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  text-overflow: ellipsis;
+}
+
+.phoneColumn {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  order: -1;
+  min-width: 0;
+  justify-content: center;
+}
+
+.phoneHalo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 15rem;
+  height: 15rem;
+  transform: translate(-50%, -50%);
+  border: 1px solid color-mix(in srgb, var(--erp-brand) 12%, transparent);
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--erp-brand-soft) 72%, transparent);
+  box-shadow:
+    0 0 0 1.25rem color-mix(in srgb, var(--erp-brand-soft) 48%, transparent),
+    0 0 0 2.5rem color-mix(in srgb, var(--erp-brand-soft) 22%, transparent);
+}
+
+.phoneFrame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 11rem;
+  height: 21rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid var(--erp-brand);
+  border-radius: 2rem;
+  background-color: var(--erp-surface);
+  box-shadow: var(--erp-shadow);
+}
+
+.phoneNotch {
+  position: absolute;
+  z-index: 3;
+  top: -1px;
+  left: 50%;
+  width: 4.5rem;
+  height: 1rem;
+  transform: translateX(-50%);
+  border-radius: 0 0 0.75rem 0.75rem;
+  background-color: var(--erp-brand);
+}
+
+.phoneNotch::after {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.625rem;
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: 50%;
+  background-color: var(--erp-brand-soft);
+  content: "";
+}
+
+.phoneIdentity {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: -1.25rem;
+  color: var(--erp-text);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.phoneBrandIcon {
+  margin-bottom: 0.2rem;
+  color: var(--erp-brand);
+}
+
+.phoneName {
+  font-weight: 750;
+}
+
+.phoneIdentity strong {
+  color: var(--erp-brand);
+  font-size: 0.875rem;
+}
+
+.phoneWave {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 28%;
+  background-color: color-mix(in srgb, var(--erp-brand) 16%, var(--erp-brand-soft));
+  clip-path: polygon(0 42%, 18% 32%, 36% 58%, 55% 60%, 76% 24%, 100% 8%, 100% 100%, 0 100%);
+}
+
+.phoneWave::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 64%;
+  background-color: var(--erp-brand);
+  clip-path: polygon(0 78%, 23% 60%, 46% 74%, 68% 48%, 100% 4%, 100% 100%, 0 100%);
+  content: "";
+}
+
+.connectorLayer {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .heroHeading {
+    font-size: clamp(2.75rem, 4vw, 3.25rem);
+  }
+
+  .supportingText {
+    font-size: 1rem;
+  }
+
+  .ecosystemDiagram {
+    grid-template-columns: minmax(0, 1fr) 18rem minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+    margin-top: 2.75rem;
+  }
+
+  .moduleColumn {
+    gap: 0;
+  }
+
+  .moduleHeading {
+    display: none;
+  }
+
+  .moduleCard {
+    padding-inline: 1rem;
+  }
+
+  .moduleTitle {
+    font-size: 0.8125rem;
+  }
+
+  .moduleDescription {
+    white-space: nowrap;
+  }
+
+  .phoneColumn {
+    order: 2;
+    align-items: center;
+  }
+
+  .leftColumn {
+    order: 1;
+  }
+
+  .rightColumn {
+    order: 3;
+  }
+
+  .phoneHalo {
+    width: 17rem;
+    height: 17rem;
+  }
+
+  .connectorLayer {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .connectionLine {
+    fill: none;
+    stroke: var(--erp-brand);
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    stroke-linecap: round;
+    stroke-width: 1.3;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.7;
+    animation: reveal-connection 650ms ease-out forwards;
+  }
+
+  .connectorNode {
+    fill: var(--erp-brand);
+  }
+}
+
+@keyframes reveal-connection {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connectionLine {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

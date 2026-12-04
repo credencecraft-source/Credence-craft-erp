@@ -1,45 +1,61 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import {
-  ArrowDownRight,
+  ArrowDown,
   ArrowRight,
-  Boxes,
   Check,
-  Factory,
+  ClipboardCheck,
   Layers3,
-  PackageCheck,
-  ShoppingBag,
-  Truck,
+  UsersRound,
+  Workflow,
 } from "lucide-react";
 
-import PublicHeader from "@/components/public/public-header";
+import PublicLandingTabs from "@/components/public/public-landing-tabs";
+import PublicZohoErpSection from "@/components/public/public-zoho-erp-section";
 
 const workflowSteps = [
   {
     icon: Layers3,
-    title: "Plan the range",
-    description: "Bring buyer requirements, styles, quantities and delivery dates into view.",
+    title: "Define the Process",
+    description: "Bring clarity to how every task should be performed.",
   },
   {
-    icon: Boxes,
-    title: "Source with context",
-    description: "Connect material needs, purchasing and incoming goods to the orders they support.",
+    icon: ClipboardCheck,
+    title: "Establish SOPs",
+    description: "Create standard procedures for consistent execution.",
   },
   {
-    icon: Factory,
-    title: "Make with visibility",
-    description: "Follow production, quality checks and finished goods through the factory flow.",
+    icon: Workflow,
+    title: "Automate Workflows",
+    description: "Connect teams, eliminate repetitive work and reduce manual dependency.",
   },
   {
-    icon: Truck,
-    title: "Move and sell",
-    description: "Coordinate dispatch, distribution, retail and stock-aware sales from a connected record.",
+    icon: UsersRound,
+    title: "Build Organisational Culture",
+    description: "Develop accountability, transparency and continuous improvement.",
   },
 ];
 
-const operatingPrinciples = [
-  "One shared view across teams",
-  "Traceable orders and materials",
-  "Clear handoffs from factory to channel",
+const factoryInvestments = [
+  "Machinery",
+  "Manpower",
+  "Infrastructure",
+  "Skills and years of experience",
+];
+
+const operationalGaps = [
+  "Disconnected processes",
+  "Communication gaps",
+  "Manual coordination",
+  "Limited operational visibility",
+];
+
+const industryVoices = [
+  "Textile and apparel veterans with 30-40 years of experience",
+  "Brand owners and fashion entrepreneurs",
+  "CFOs and finance professionals",
+  "Production managers and factory management teams",
+  "Merchandising, sourcing and procurement professionals",
 ];
 
 const services = [
@@ -98,144 +114,329 @@ const services = [
 export default function HomeLandingPage() {
   return (
     <main className="min-h-dvh bg-[var(--erp-bg)] text-[var(--erp-text)]">
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-        <PublicHeader active="home" />
-
-        <section className="grid items-center gap-10 py-12 sm:py-16 lg:min-h-[calc(100dvh-73px)] lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
-          <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-[var(--erp-border)] bg-[var(--erp-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--erp-brand)]">
-              <span className="h-2 w-2 rounded-full bg-[var(--erp-brand)]" />
-              Apparel ERP for the whole value chain
-            </p>
-            <h1 className="mt-6 text-4xl font-semibold leading-[1.04] tracking-[-0.05em] sm:text-5xl lg:text-6xl">
-              From the first order to the{" "}
-              <span className="text-[var(--erp-brand)]">final delivery.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-[var(--erp-muted)] sm:text-lg sm:leading-8">
-              Credence Craft connects the work behind apparel—merchandising,
-              materials, manufacturing, distribution and retail—in one clear,
-              organization-scoped ERP workspace.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                href="/how-it-works"
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--erp-brand)] bg-[var(--erp-brand)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--erp-brand-hover)]"
+      <PublicLandingTabs
+          tabs={[
+            {
+              value: "about",
+              label: "About us",
+              hash: "impact",
+              children: (
+                <>
+        <section
+          id="impact"
+          className="scroll-mt-8 space-y-12 py-12 sm:space-y-16 sm:py-16"
+          aria-labelledby="about-story-heading"
+        >
+          <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
+            <div>
+              <p className="erp-eyebrow">Our story</p>
+              <h1
+                id="about-story-heading"
+                className="mt-4 text-4xl font-semibold leading-[1.04] tracking-[-0.05em] sm:text-5xl lg:text-6xl"
               >
-                Explore how it works <ArrowRight size={16} aria-hidden="true" />
-              </Link>
-              <Link
-                href="/sign-in"
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--erp-border)] bg-[var(--erp-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--erp-text)] shadow-sm transition-colors hover:bg-[var(--erp-surface-soft)]"
-              >
-                Sign in
-              </Link>
+                Born Inside Factories. Built Around{" "}
+                <span className="text-[var(--erp-brand)]">How They Work.</span>
+              </h1>
+              <p className="mt-6 max-w-2xl text-base leading-7 text-[var(--erp-muted)] sm:text-lg sm:leading-8">
+                We didn&apos;t start by building another ERP software. We started
+                by understanding the problems inside garment factories.
+              </p>
             </div>
-            <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-[var(--erp-border)] pt-5 text-sm text-[var(--erp-muted)]">
-              <span className="inline-flex items-center gap-2">
-                <Check size={15} className="text-[var(--erp-brand)]" aria-hidden="true" />
-                Manufacturing
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Check size={15} className="text-[var(--erp-brand)]" aria-hidden="true" />
-                Distribution
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Check size={15} className="text-[var(--erp-brand)]" aria-hidden="true" />
-                Retail
-              </span>
-            </div>
+            <blockquote className="rounded-3xl border border-[var(--erp-border)] bg-[var(--erp-brand-soft)] p-6 sm:p-8">
+              <p className="erp-eyebrow">What we learned</p>
+              <p className="mt-4 text-2xl font-semibold leading-tight tracking-[-0.03em] sm:text-3xl">
+                Every factory has its own way of working. No two factories
+                operate exactly alike.
+              </p>
+              <p className="mt-4 text-sm leading-6 text-[var(--erp-muted)]">
+                Different workflows, processes, teams, management styles and
+                operational requirements mean one fixed, standardised system
+                cannot fit every factory.
+              </p>
+            </blockquote>
           </div>
 
-          <div
-            className="relative overflow-hidden rounded-3xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-5 shadow-[var(--erp-shadow)] sm:p-7"
-            aria-label="Illustration of connected apparel operations"
+          <section
+            className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-center"
+            aria-labelledby="operational-gap-heading"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--erp-muted)]">
-                  One connected workflow
+            <div>
+              <p className="erp-eyebrow">Why we built CredenceCraft</p>
+              <h2
+                id="operational-gap-heading"
+                className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-4xl"
+              >
+                Great factories. Disconnected operations.
+              </h2>
+              <p className="mt-4 text-sm leading-7 text-[var(--erp-muted)] sm:text-base">
+                Indian garment factories have invested enormous value in their
+                machinery, people, infrastructure, skills and experience. Yet
+                many still face communication gaps, manual coordination and
+                limited operational visibility.
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-stretch">
+              <div className="rounded-2xl border border-[var(--erp-border)] bg-[var(--erp-brand-soft)] p-5 sm:p-6">
+                <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--erp-brand)]">
+                  What factories have built
+                </h3>
+                <ul className="mt-5 space-y-3">
+                  {factoryInvestments.map((investment) => (
+                    <li key={investment} className="flex items-center gap-3 text-sm font-medium">
+                      <Check
+                        size={16}
+                        className="shrink-0 text-[var(--erp-brand)]"
+                        aria-hidden="true"
+                      />
+                      {investment}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div
+                className="flex items-center justify-center text-[var(--erp-brand)]"
+                aria-hidden="true"
+              >
+                <ArrowRight size={20} className="hidden md:block" />
+                <ArrowDown size={20} className="md:hidden" />
+              </div>
+              <div className="rounded-2xl border border-[var(--erp-border)] bg-[var(--erp-surface-soft)] p-5 sm:p-6">
+                <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--erp-muted)]">
+                  What still gets in the way
+                </h3>
+                <ul className="mt-5 space-y-3">
+                  {operationalGaps.map((gap) => (
+                    <li key={gap} className="flex items-center gap-3 text-sm font-medium">
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--erp-muted)]"
+                        aria-hidden="true"
+                      />
+                      {gap}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-5 border-t border-[var(--erp-border)] pt-4 text-xs leading-5 text-[var(--erp-muted)]">
+                  Even in the AI era, this fundamental operational gap
+                  continues to exist.
                 </p>
-                <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
-                  See the whole order
+              </div>
+            </div>
+          </section>
+
+          <section
+            className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-start"
+            aria-labelledby="journey-heading"
+          >
+            <div>
+              <p className="erp-eyebrow">Our journey</p>
+              <h2
+                id="journey-heading"
+                className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-4xl"
+              >
+                We learned from the people who know the work.
+              </h2>
+              <p className="mt-4 text-sm leading-7 text-[var(--erp-muted)] sm:text-base">
+                We spent time inside garment factories, observing real
+                operations and understanding actual challenges. We listened,
+                discussed and studied how different organisations operate.
+              </p>
+            </div>
+            <ol className="relative space-y-0">
+              <span
+                className="absolute bottom-4 left-4 top-4 w-px bg-[var(--erp-border)]"
+                aria-hidden="true"
+              />
+              {industryVoices.map((voice, index) => (
+                <li
+                  key={voice}
+                  className="relative grid grid-cols-[2rem_minmax(0,1fr)] gap-4 pb-5 last:pb-0"
+                >
+                  <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--erp-border)] bg-[var(--erp-surface)] text-xs font-semibold text-[var(--erp-brand)]">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <p className="pt-1 text-sm font-medium leading-6 sm:text-base">
+                    {voice}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section
+            className="overflow-hidden rounded-3xl border border-[var(--erp-border)] bg-[var(--erp-surface)] shadow-[var(--erp-shadow)]"
+            aria-labelledby="built-heading"
+          >
+            <div className="grid lg:grid-cols-[0.9fr_1.1fr]">
+              <div className="p-6 sm:p-8">
+                <p className="erp-eyebrow">What we built</p>
+                <h2
+                  id="built-heading"
+                  className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-4xl"
+                >
+                  An apparel ERP foundation that leaves room for how you work.
+                </h2>
+                <p className="mt-4 text-sm leading-7 text-[var(--erp-muted)] sm:text-base">
+                  That journey led to CredenceCraft. We developed a strong ERP
+                  foundation for apparel manufacturing and business operations.
+                </p>
+                <p className="mt-5 text-lg font-semibold leading-7 text-[var(--erp-brand)]">
+                  The foundation is structured. The implementation is customised.
+                </p>
+              </div>
+              <div className="flex flex-col items-stretch justify-center gap-3 bg-[var(--erp-brand-soft)] p-6 sm:p-8 lg:flex-row lg:items-center">
+                <div className="flex-1 rounded-2xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-5">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--erp-muted)]">
+                    Structured foundation
+                  </p>
+                  <p className="mt-3 text-base font-semibold leading-6">
+                    Apparel manufacturing and business operations
+                  </p>
+                </div>
+                <span
+                  className="flex shrink-0 items-center justify-center text-[var(--erp-brand)]"
+                  aria-hidden="true"
+                >
+                  <ArrowRight size={20} className="hidden lg:block" />
+                  <ArrowDown size={20} className="lg:hidden" />
+                </span>
+                <div className="flex-1 rounded-2xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-5">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--erp-brand)]">
+                    Customer-specific implementation
+                  </p>
+                  <p className="mt-3 text-sm leading-6 text-[var(--erp-muted)]">
+                    Workflows, processes, automation and modules shaped around
+                    how each customer operates.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <p className="border-t border-[var(--erp-border)] bg-[var(--erp-surface-soft)] p-6 text-sm leading-7 sm:p-8 sm:text-base">
+              We don&apos;t ask factories to change their entire way of working
+              to fit software. We build around their operational reality while
+              helping them establish better systems, stronger processes and
+              greater visibility.
+            </p>
+          </section>
+
+          <section
+            className="rounded-3xl bg-[var(--erp-brand)] p-6 text-white sm:p-8 lg:p-10"
+            aria-labelledby="belief-heading"
+          >
+            <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--erp-brand-soft)]">
+                  Our belief
+                </p>
+                <h2
+                  id="belief-heading"
+                  className="mt-4 max-w-3xl text-2xl font-semibold leading-tight tracking-[-0.03em] sm:text-4xl"
+                >
+                  Technology should adapt to the business, not force the
+                  business to adapt to technology.
                 </h2>
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--erp-brand-soft)] text-[var(--erp-brand)]">
-                <PackageCheck size={19} aria-hidden="true" />
-              </span>
+              <p className="text-sm leading-7 text-white/85 sm:text-base">
+                Our goal is not simply to digitise factory operations. It is to
+                help apparel organisations build connected processes, establish
+                operational discipline, improve accountability and make better
+                use of the resources they have already invested in.
+              </p>
             </div>
-
-            <div className="mt-7 space-y-3">
-              {[
-                { label: "Buyer order", detail: "Style, quantity and delivery plan", icon: ShoppingBag },
-                { label: "Materials & production", detail: "Purchasing, factory and quality flow", icon: Factory },
-                { label: "Dispatch & sales", detail: "Distribution, retail and stock movement", icon: Truck },
-              ].map(({ label, detail, icon: Icon }, index) => (
-                <div key={label} className="flex items-center gap-3 rounded-xl border border-[var(--erp-border)] bg-[var(--erp-surface-soft)] p-3 sm:gap-4 sm:p-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--erp-surface)] text-[var(--erp-brand)]">
-                    <Icon size={17} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">{label}</p>
-                    <p className="mt-1 text-xs leading-5 text-[var(--erp-muted)]">{detail}</p>
-                  </div>
-                  <span className="hidden text-xs font-medium text-[var(--erp-muted)] sm:inline">
-                    {index === 0 ? "Plan" : index === 1 ? "Make" : "Move"}
-                  </span>
-                </div>
-              ))}
+            <div className="mt-8 border-t border-white/25 pt-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--erp-brand-soft)]">
+                Our vision for the Indian apparel industry
+              </p>
+              <p className="mt-3 max-w-5xl text-xl font-semibold leading-tight sm:text-3xl">
+                A stronger industry, built on connected processes, operational
+                discipline and the experience already inside every factory.
+              </p>
             </div>
-            <p className="mt-4 text-xs leading-5 text-[var(--erp-muted)]">
-              A simple illustration of how teams and records can stay connected.
-            </p>
-          </div>
+          </section>
         </section>
-
-        <section id="workflow" className="scroll-mt-8 py-12 sm:py-16">
-          <div className="max-w-2xl">
-            <p className="erp-eyebrow">One apparel operation</p>
-            <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-4xl">
-              Less chasing across teams. More clarity at every handoff.
+                </>
+              ),
+            },
+            {
+              value: "how-it-works",
+              label: "How it works",
+              hash: "workflow",
+              children: (
+                <>
+        <section
+          id="workflow"
+          className="scroll-mt-8 py-12 sm:py-16"
+          aria-labelledby="workflow-heading"
+        >
+          <div className="max-w-4xl">
+            <p className="text-sm font-semibold text-[var(--erp-brand)] sm:text-base">
+              Don&apos;t just manage people. Build systems that help people perform better.
+            </p>
+            <h2
+              id="workflow-heading"
+              className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-4xl lg:text-5xl"
+            >
+              Build Systems. Automate Processes.{" "}
+              <span className="text-[var(--erp-brand)]">
+                Create a Stronger Organisation.
+              </span>
             </h2>
-            <p className="mt-4 text-sm leading-7 text-[var(--erp-muted)] sm:text-base">
-              Keep the details that matter close to the work—from a buyer’s
-              requirement and material plan to factory progress and stock at the
-              point of sale.
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--erp-muted)] sm:text-base">
+              Move beyond people-dependent operations. Establish clear
+              processes, standardise execution and build an organisation that
+              runs with visibility, accountability and consistency.
             </p>
           </div>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 flex flex-col gap-3 lg:flex-row lg:items-stretch">
             {workflowSteps.map(({ icon: Icon, title, description }, index) => (
-              <article key={title} className="rounded-2xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-5 shadow-[var(--erp-shadow)]">
-                <div className="flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--erp-brand-soft)] text-[var(--erp-brand)]">
-                    <Icon size={18} aria-hidden="true" />
+              <Fragment key={title}>
+                <article className="min-w-0 flex-1 rounded-2xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-5 shadow-[var(--erp-shadow)]">
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--erp-brand-soft)] text-[var(--erp-brand)]">
+                      <Icon size={18} aria-hidden="true" />
+                    </span>
+                    <span className="text-xs font-semibold text-[var(--erp-muted)]">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-base font-semibold">{title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-[var(--erp-muted)]">
+                    {description}
+                  </p>
+                </article>
+                {index < workflowSteps.length - 1 && (
+                  <span
+                    className="flex h-6 shrink-0 items-center justify-center text-[var(--erp-brand)] lg:h-auto"
+                    aria-hidden="true"
+                  >
+                    <ArrowRight size={18} className="hidden lg:block" />
+                    <ArrowDown size={18} className="lg:hidden" />
                   </span>
-                  <span className="text-xs font-semibold text-[var(--erp-muted)]">0{index + 1}</span>
-                </div>
-                <h3 className="mt-5 text-base font-semibold">{title}</h3>
-                <p className="mt-2 text-sm leading-6 text-[var(--erp-muted)]">{description}</p>
-              </article>
+                )}
+              </Fragment>
             ))}
           </div>
-          <Link
-            href="/how-it-works"
-            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[var(--erp-brand)] underline decoration-[var(--erp-brand)] underline-offset-4"
-          >
-            Browse the workflows <ArrowDownRight size={16} aria-hidden="true" />
-          </Link>
         </section>
 
-        <section id="services" className="scroll-mt-8 py-12 sm:py-16">
-          <div className="max-w-2xl">
-            <p className="erp-eyebrow">Beyond the software</p>
-            <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-4xl">
-              Build the system. Build the way of working.
-            </h2>
-            <p className="mt-4 text-sm leading-7 text-[var(--erp-muted)] sm:text-base">
-              From a custom ERP and practical SOPs to training, monitoring and
-              audit readiness, get support for the people and processes behind
-              apparel operations.
-            </p>
-          </div>
+                </>
+              ),
+            },
+            {
+              value: "services",
+              label: "Services",
+              hash: "services",
+              children: (
+                <>
+        <section
+          id="services"
+          className="scroll-mt-8 py-12 sm:py-16"
+          aria-labelledby="services-heading"
+        >
+          <h2
+            id="services-heading"
+            className="text-4xl font-semibold leading-tight tracking-[-0.04em] text-[var(--erp-brand)] sm:text-5xl lg:text-6xl"
+          >
+            Beyond the software
+          </h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {services.map(({ title, promise, detail }, index) => (
               <article
@@ -257,95 +458,22 @@ export default function HomeLandingPage() {
             remain with the applicable authorized bodies.
           </p>
         </section>
-
-        <section id="impact" className="grid scroll-mt-8 gap-8 rounded-3xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-6 shadow-[var(--erp-shadow)] sm:p-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
-          <div>
-            <p className="erp-eyebrow">Built around better decisions</p>
-            <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em]">
-              Respect the craft. Understand the flow.
-            </h2>
-            <p className="mt-4 text-sm leading-7 text-[var(--erp-muted)]">
-              Apparel is made by people, materials and many connected choices.
-              A clearer operating picture helps teams spot what needs attention
-              and keep valuable work moving.
-            </p>
-          </div>
-          <ul className="space-y-3">
-            {operatingPrinciples.map((principle) => (
-              <li key={principle} className="flex items-center gap-3 rounded-xl bg-[var(--erp-surface-soft)] px-4 py-3 text-sm font-medium">
-                <Check size={16} className="shrink-0 text-[var(--erp-brand)]" aria-hidden="true" />
-                {principle}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section id="zoho-apparel-erp" className="grid scroll-mt-8 gap-8 py-14 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-          <div>
-            <p className="erp-eyebrow">Official Zoho Partner</p>
-            <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-4xl">
-              Zoho Apparel ERP, shaped around how your business works.
-            </h2>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--erp-muted)] sm:text-base">
-              Pair apparel-specific operations with the Zoho tools your team
-              uses. Credence Craft helps connect manufacturing, distribution
-              and retail workflows with Zoho Books finance processes, so teams
-              can work from a more consistent business picture.
-            </p>
-            <Link
-              href="/how-it-works"
-              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[var(--erp-brand)] underline decoration-[var(--erp-brand)] underline-offset-4"
-            >
-              Explore the connected workflows <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="rounded-2xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-5 shadow-[var(--erp-shadow)] sm:p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--erp-muted)]">
-              Designed for apparel teams
-            </p>
-            <div className="mt-5 space-y-4">
-              {[
-                ["Apparel operations", "Orders, materials, factory and stock"],
-                ["Business channels", "Distribution, retail and fulfilment"],
-                ["Zoho Books", "Connected finance workflows"],
-              ].map(([title, detail]) => (
-                <div key={title} className="border-b border-[var(--erp-border)] pb-4 last:border-b-0 last:pb-0">
-                  <p className="text-sm font-semibold">{title}</p>
-                  <p className="mt-1 text-sm leading-6 text-[var(--erp-muted)]">{detail}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="mb-10 flex flex-col gap-5 rounded-3xl bg-[var(--erp-brand)] p-6 text-white sm:mb-14 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--erp-brand-soft)]">
-              Take a closer look
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">
-              See how your apparel workflows can connect.
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-white/80">
-              Explore the product flows, then sign in to your Credence Craft workspace.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <Link
-              href="/how-it-works"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/30 bg-white px-4 py-2.5 text-sm font-semibold text-[var(--erp-brand)] transition-colors hover:bg-[var(--erp-brand-soft)]"
-            >
-              How it works <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-            <Link
-              href="/sign-in"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-            >
-              Sign in
-            </Link>
-          </div>
-        </section>
-
+                </>
+              ),
+            },
+            {
+              value: "zoho-apparel-erp",
+              label: "Zoho Apparel ERP",
+              hash: "zoho-apparel-erp",
+              wide: true,
+              children: <PublicZohoErpSection />,
+            },
+            {
+              value: "terms",
+              label: "Terms",
+              hash: "terms",
+              children: (
+                <>
         <section id="terms" className="mb-10 scroll-mt-8 rounded-3xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-6 shadow-[var(--erp-shadow)] sm:mb-14 sm:p-8">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -368,13 +496,19 @@ export default function HomeLandingPage() {
             ))}
           </div>
         </section>
+                </>
+              ),
+            },
+          ]}
+        />
 
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
         <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--erp-border)] py-6 text-xs text-[var(--erp-muted)]">
           <p>Credence Craft · Apparel operations, connected.</p>
           <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Footer navigation">
-            <Link href="#impact" className="hover:text-[var(--erp-text)]">About</Link>
+            <a href="#impact" className="hover:text-[var(--erp-text)]">About</a>
             <Link href="/how-it-works" className="hover:text-[var(--erp-text)]">How it works</Link>
-            <Link href="#terms" className="hover:text-[var(--erp-text)]">Terms</Link>
+            <a href="#terms" className="hover:text-[var(--erp-text)]">Terms</a>
           </nav>
         </footer>
       </div>

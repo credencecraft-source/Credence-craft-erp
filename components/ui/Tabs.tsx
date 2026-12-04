@@ -12,6 +12,7 @@ export interface Tab<T extends string = string> {
   label: ReactNode;
   value: T;
   panelId?: string;
+  className?: string;
 }
 
 interface TabsProps<T extends string> {
@@ -22,6 +23,7 @@ interface TabsProps<T extends string> {
   scrollable?: boolean;
   compact?: boolean;
   cardStyle?: boolean;
+  className?: string;
 }
 
 export default function Tabs<T extends string>({
@@ -32,6 +34,7 @@ export default function Tabs<T extends string>({
   scrollable = false,
   compact = false,
   cardStyle = false,
+  className,
 }: TabsProps<T>) {
   const idPrefix = useId();
 
@@ -57,6 +60,7 @@ export default function Tabs<T extends string>({
           : "items-center rounded-xl border border-slate-200/80 bg-slate-100/80 shadow-inner shadow-slate-900/[0.02]",
         !cardStyle && (compact ? "gap-1 p-0.5" : "gap-1.5 p-1"),
         scrollable ? "flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "flex-wrap",
+        className,
       )}
       role="tablist"
       aria-label={ariaLabel}
@@ -86,6 +90,7 @@ export default function Tabs<T extends string>({
               : value === tab.value
                 ? "border-white bg-white text-[var(--erp-brand)] shadow-sm ring-1 ring-slate-900/[0.04]"
                 : "text-slate-600 hover:bg-white/70 hover:text-slate-900",
+            tab.className,
           )}
         >
           {tab.label}

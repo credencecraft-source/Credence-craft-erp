@@ -24,6 +24,17 @@ export function filterLeadsByAssignmentQueue<T extends LeadAssignment>(
   );
 }
 
+export function filterLeadsBySalesManager<T extends LeadAssignment>(
+  leads: T[],
+  salesManagerId: string,
+) {
+  if (!salesManagerId) return leads;
+
+  return leads.filter(({ assigned_sales_manager_id }) =>
+    assigned_sales_manager_id === salesManagerId,
+  );
+}
+
 export function countLeadsByAssignmentQueue<T extends LeadAssignment & { stage: string }>(
   leads: T[],
   queue: LeadAssignmentQueue,
