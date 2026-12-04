@@ -12,6 +12,7 @@ import {
   listMarketplaceWriteAccounts,
   MarketplaceError,
 } from "@/lib/services/marketplace/marketplace-service";
+import { isMarketplaceServiceModuleKey } from "@/lib/services/marketplace/marketplace-service-module-catalog";
 import MarketplaceFactoryCatalogDeleteForm from "../../_components/marketplace-factory-catalog-delete-form";
 import MarketplaceFactoryCatalogPhoto from "../../_components/marketplace-factory-catalog-photo";
 
@@ -29,16 +30,22 @@ export default async function MarketplaceFactoryCatalogDetailPage({
   searchParams,
 }: {
   params: Promise<{ workspaceId: string; catalogItemId: string }>;
-  searchParams?: Promise<{ marketplaceAccountId?: string | string[]; organizationId?: string | string[]; notice?: string | string[] }>;
+  searchParams?: Promise<{
+    marketplaceAccountId?: string | string[];
+    organizationId?: string | string[];
+    notice?: string | string[];
+    serviceModule?: string | string[];
+  }>;
 }) {
   const { workspaceId, catalogItemId } = await params;
   const query = (await searchParams) ?? {};
   const marketplaceAccountId = firstValue(query.marketplaceAccountId);
   const organizationId = firstValue(query.organizationId);
+  const moduleKey = firstValue(query.serviceModule);
   const notice = NOTICE_MESSAGES[firstValue(query.notice) ?? ""];
   const user = await requireSessionUser();
   if (!user.workspace_id) redirect("/");
-  if (user.workspace_id !== workspaceId || !marketplaceAccountId) notFound();
+  if (user.workspace_id !== workspaceId || !marketplaceAccountId || !isMarketplaceServiceModuleKey(moduleKey)) notFound();
 
   const marketplaceAccounts = await listMarketplaceWriteAccounts(user.id);
   const organization = marketplaceAccounts.find((entry) => entry.marketplaceAccountId === marketplaceAccountId);
@@ -46,7 +53,7 @@ export default async function MarketplaceFactoryCatalogDetailPage({
 
   let item: Awaited<ReturnType<typeof getMarketplaceFactoryCatalogItem>> = null;
   try {
-    item = await getMarketplaceFactoryCatalogItem(user.id, marketplaceAccountId, catalogItemId);
+    item = await getMarketplaceFactoryCatalogItem(user.id, marketplaceAccountId, catalogItemId, moduleKey);
   } catch (error) {
     if (error instanceof MarketplaceError) notFound();
     throw error;
@@ -55,9 +62,9 @@ export default async function MarketplaceFactoryCatalogDetailPage({
 
   const basePath = `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}`;
   const photoUrl = item.photo_content_type
-    ? `${basePath}/photo?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}`
+    ? `${basePath}/photo?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}&serviceModule=${encodeURIComponent(moduleKey)}`
     : null;
-  const backHref = `/workspace/${encodeURIComponent(workspaceId)}/marketplace?tab=${organizationId ? "profile" : "my-listings"}&mode=order&marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}${organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : ""}`;
+  const backHref = `/workspace/${encodeURIComponent(workspaceId)}/marketplace?tab=${organizationId ? "profile" : "my-listings"}&mode=order&marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}&serviceModule=${encodeURIComponent(moduleKey)}${organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : ""}`;
 
   return (
     <Page className="max-w-5xl">
@@ -72,7 +79,7 @@ export default async function MarketplaceFactoryCatalogDetailPage({
             <Link href={backHref}>
               <Button variant="secondary">Back to Factory Catalog</Button>
             </Link>
-            <Link href={`${basePath}/edit?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}${organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : ""}`}>
+            <Link href={`${basePath}/edit?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}&serviceModule=${encodeURIComponent(moduleKey)}${organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : ""}`}>
               <Button>Edit</Button>
             </Link>
           </div>
@@ -116,6 +123,7 @@ export default async function MarketplaceFactoryCatalogDetailPage({
           <MarketplaceFactoryCatalogDeleteForm
             workspaceId={workspaceId}
             marketplaceAccountId={marketplaceAccountId}
+            moduleKey={moduleKey}
             itemId={item.id}
           />
         </Card>

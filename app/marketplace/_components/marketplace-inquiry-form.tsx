@@ -7,7 +7,10 @@ import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
-import { submitPublicMarketplaceInquiryAction, type PublicInquiryActionState } from "../_actions/public-marketplace-actions";
+import {
+  submitPublicMarketplaceInquiryAction,
+  type PublicInquiryActionState,
+} from "../_actions/public-marketplace-actions";
 import MarketplaceDropdown from "./marketplace-dropdown";
 import type { PublicMarketplaceAccountOption } from "./marketplace-types";
 
@@ -48,6 +51,10 @@ export default function MarketplaceInquiryForm({
   returnHref,
   dateMode,
   productCategory,
+  initialTargetDate = "",
+  accountLoadStatus = "ready",
+  accountLoadError = "",
+  onRetryAccounts,
   capabilities = [],
   resumeDraft = false,
   submitLabel = "Send sourcing inquiry",
@@ -61,6 +68,10 @@ export default function MarketplaceInquiryForm({
   returnHref: string;
   dateMode: "month" | "date";
   productCategory: string;
+  initialTargetDate?: string;
+  accountLoadStatus?: "idle" | "loading" | "ready" | "error";
+  accountLoadError?: string;
+  onRetryAccounts?: () => void;
   capabilities?: CapabilityOption[];
   resumeDraft?: boolean;
   submitLabel?: string;
@@ -74,10 +85,12 @@ export default function MarketplaceInquiryForm({
   const [selectedAccountId, setSelectedAccountId] = useState(accounts[0]?.marketplaceAccountId ?? "");
   const [selectedCapabilityId, setSelectedCapabilityId] = useState(capabilities[0]?.listingId ?? targetId);
   const [quantity, setQuantity] = useState("");
-  const [targetDate, setTargetDate] = useState("");
+  const [targetDate, setTargetDate] = useState(initialTargetDate);
   const [notes, setNotes] = useState("");
   const [draftError, setDraftError] = useState("");
 
+  const accountOptions = accounts;
+  const effectiveAccountId = selectedAccountId || accountOptions[0]?.marketplaceAccountId || "";
   const selectedCapability = capabilities.find((option) => option.listingId === selectedCapabilityId);
   const inquiryTargetId = selectedCapability?.listingId ?? targetId;
   const inquiryCategory = selectedCapability?.category ?? productCategory;
@@ -124,7 +137,7 @@ export default function MarketplaceInquiryForm({
   }, [state.success]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    if (authenticated && accounts.length > 0) return;
+    if (authenticated && accountOptions.length > 0) return;
     event.preventDefault();
     if (authenticated) return;
 
@@ -150,24 +163,42 @@ export default function MarketplaceInquiryForm({
 
   return (
     <form
-      action={authenticated && accounts.length > 0 ? formAction : undefined}
+      action={authenticated && accountOptions.length > 0 ? formAction : undefined}
       onSubmit={handleSubmit}
       className="space-y-4"
     >
       <input type="hidden" name="targetId" value={inquiryTargetId} />
       <input type="hidden" name="targetType" value={targetType} />
       <input type="hidden" name="productCategory" value={inquiryCategory} />
-      {authenticated && accounts.length > 0 ? (
+      {authenticated && accountOptions.length > 0 ? (
         <MarketplaceDropdown
           name="marketplaceAccountId"
           label="Send as"
-          value={selectedAccountId}
+          value={effectiveAccountId}
           onChange={setSelectedAccountId}
-          options={accounts.map((account) => ({
+          options={accountOptions.map((account) => ({
             value: account.marketplaceAccountId,
             label: account.displayName,
           }))}
         />
+      ) : null}
+      {authenticated && accountLoadStatus === "loading" ? (
+        <p role="status" className="marketplace-muted text-xs">Loading Marketplace accounts...</p>
+      ) : null}
+      {authenticated && accountLoadStatus === "error" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p role="alert" className="marketplace-error text-xs">
+            {accountLoadError || "Marketplace accounts could not be loaded. Please retry."}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => onRetryAccounts?.()}
+            disabled={!onRetryAccounts}
+          >
+            Retry
+          </Button>
+        </div>
       ) : null}
       {capabilities.length > 0 ? (
         <MarketplaceDropdown
@@ -212,7 +243,7 @@ export default function MarketplaceInquiryForm({
       />
       {!authenticated ? (
         <p className="marketplace-muted text-xs leading-5">Your inquiry draft stays in this browser while you sign in.</p>
-      ) : accounts.length === 0 ? (
+      ) : accountLoadStatus === "ready" && accountOptions.length === 0 ? (
         <p className="marketplace-muted text-xs leading-5">
           Connect an approved organization to send a Marketplace inquiry. <Link className="marketplace-link font-semibold underline" href={setupHref}>Open your workspace</Link>
         </p>
@@ -223,7 +254,7 @@ export default function MarketplaceInquiryForm({
       <Button
         type="submit"
         className="marketplace-button marketplace-button--primary w-full"
-        disabled={pending || (authenticated && accounts.length === 0)}
+        disabled={pending || (authenticated && (accountLoadStatus !== "ready" || accountOptions.length === 0))}
       >
         {pending ? "Sending request..." : authenticated ? submitLabel : signInLabel}
       </Button>

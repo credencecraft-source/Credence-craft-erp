@@ -8,7 +8,11 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import styles from "./marketplace-public-theme.module.css";
 import type { PublicMarketplaceRecord } from "./marketplace-types";
-import { formatMarketplaceCategory, formatMarketplaceLocation } from "./marketplace-types";
+import {
+  createMarketplaceFactorySlug,
+  formatMarketplaceCategory,
+  formatMarketplaceLocation,
+} from "./marketplace-types";
 
 function titleCase(value: string) {
   return value.trim().toLocaleLowerCase().replace(/\b[a-z]/g, (letter) => letter.toLocaleUpperCase());
@@ -67,7 +71,7 @@ export default function ShortlistDrawer({
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link
                       href={isFactoryShortlist
-                        ? `/marketplace/factories/${encodeURIComponent(item.id)}`
+                        ? `/marketplace/factory/${encodeURIComponent(createMarketplaceFactorySlug(item.account.displayName, item.id))}`
                         : `/marketplace/orders/${encodeURIComponent(item.id)}`}
                       className="marketplace-button marketplace-button--secondary marketplace-shortlist-link"
                     >

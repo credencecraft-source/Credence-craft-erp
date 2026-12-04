@@ -14,6 +14,7 @@ import {
   updateMarketplaceAccountProfile,
   updateMarketplaceAccountProfileForOrganization,
   connectMarketplaceAccountToOrganization,
+  setMarketplaceServiceModuleEnabled,
   issueMarketplaceSalesConfirmation,
   MarketplaceError,
   saveMarketplaceFactoryCapacityEntry,
@@ -21,6 +22,10 @@ import {
   archiveMarketplaceListing,
   submitMarketplacePurchaseOrder,
 } from "@/lib/services/marketplace/marketplace-service";
+import {
+  getMarketplaceServiceModule,
+  isMarketplaceServiceModuleKey,
+} from "@/lib/services/marketplace/marketplace-service-module-catalog";
 
 export type MarketplaceActionState = {
   error?: string;
@@ -72,6 +77,7 @@ export async function createMarketplaceListingAction(
   try {
     await createMarketplaceListing(user.id, {
       marketplaceAccountId,
+      moduleKey: text(formData, "moduleKey"),
       providerType: text(formData, "providerType"),
       category: text(formData, "category"),
       title: text(formData, "title"),
@@ -95,6 +101,37 @@ export async function createMarketplaceListingAction(
 
   revalidatePath(marketplacePath(workspaceId));
   redirect(marketplaceReturnUrl(workspaceId, "my-listings", marketplaceAccountId, marketplaceMode(formData), "listing-published"));
+}
+
+export async function setMarketplaceServiceModuleEnabledAction(
+  workspaceId: string,
+  _previousState: MarketplaceActionState,
+  formData: FormData,
+): Promise<MarketplaceActionState> {
+  const user = await requireWorkspaceUser(workspaceId);
+  const enabledText = text(formData, "isEnabled");
+  if (enabledText !== "true" && enabledText !== "false") {
+    return { error: "Choose whether this service module should be active." };
+  }
+
+  const moduleKey = text(formData, "moduleKey");
+  try {
+    await setMarketplaceServiceModuleEnabled(user.id, {
+      marketplaceAccountId: text(formData, "marketplaceAccountId"),
+      moduleKey,
+      isEnabled: enabledText === "true",
+    });
+  } catch (error) {
+    if (error instanceof MarketplaceError) return { error: error.message };
+    throw error;
+  }
+
+  const moduleName = isMarketplaceServiceModuleKey(moduleKey)
+    ? getMarketplaceServiceModule(moduleKey)?.name ?? "Marketplace service"
+    : "Marketplace service";
+  revalidatePath(marketplacePath(workspaceId));
+  revalidatePath(`${marketplacePath(workspaceId)}/account`);
+  return { success: `${moduleName} ${enabledText === "true" ? "activated" : "deactivated"}.` };
 }
 
 export async function archiveMarketplaceListingAction(
@@ -234,10 +271,12 @@ function factoryCatalogItemUrl(
   workspaceId: string,
   itemId: string,
   marketplaceAccountId: string,
+  serviceModule: string,
   notice: string,
   organizationId?: string,
 ) {
   const query = new URLSearchParams({ marketplaceAccountId, mode: "order", notice });
+  query.set("serviceModule", serviceModule);
   if (organizationId) query.set("organizationId", organizationId);
   return `${marketplaceFactoryCatalogPath(workspaceId)}/${encodeURIComponent(itemId)}?${query.toString()}`;
 }
@@ -252,6 +291,7 @@ export async function createMarketplaceFactoryCatalogItemAction(
   try {
     item = await createMarketplaceFactoryCatalogItem(user.id, {
       marketplaceAccountId: text(formData, "marketplaceAccountId"),
+      moduleKey: text(formData, "moduleKey"),
       category: text(formData, "category"),
       subcategory: text(formData, "subcategory"),
       gender: text(formData, "gender"),
@@ -269,6 +309,7 @@ export async function createMarketplaceFactoryCatalogItemAction(
     workspaceId,
     item.id,
     text(formData, "marketplaceAccountId"),
+    text(formData, "moduleKey"),
     "factory-catalog-item-created",
     text(formData, "organizationId") || undefined,
   ));
@@ -285,6 +326,7 @@ export async function updateMarketplaceFactoryCatalogItemAction(
   try {
     await updateMarketplaceFactoryCatalogItem(user.id, {
       marketplaceAccountId,
+      moduleKey: text(formData, "moduleKey"),
       itemId,
       category: text(formData, "category"),
       subcategory: text(formData, "subcategory"),
@@ -304,6 +346,7 @@ export async function updateMarketplaceFactoryCatalogItemAction(
     workspaceId,
     itemId,
     marketplaceAccountId,
+    text(formData, "moduleKey"),
     "factory-catalog-item-updated",
     text(formData, "organizationId") || undefined,
   ));
@@ -317,11 +360,12 @@ export async function deleteMarketplaceFactoryCatalogItemAction(
   const user = await requireWorkspaceUser(workspaceId);
   const marketplaceAccountId = text(formData, "marketplaceAccountId");
   const itemId = text(formData, "itemId");
+  const moduleKey = text(formData, "moduleKey");
   if (text(formData, "confirm") !== "yes") {
     return { error: "Confirm that this Factory Catalog item should be deleted." };
   }
   try {
-    await deleteMarketplaceFactoryCatalogItem(user.id, marketplaceAccountId, itemId);
+    await deleteMarketplaceFactoryCatalogItem(user.id, marketplaceAccountId, itemId, moduleKey);
   } catch (error) {
     if (error instanceof MarketplaceError) return { error: error.message };
     throw error;
@@ -333,6 +377,7 @@ export async function deleteMarketplaceFactoryCatalogItemAction(
     tab: organizationId ? "profile" : "my-listings",
     marketplaceAccountId,
     mode: "order",
+    serviceModule: moduleKey,
     notice: "factory-catalog-item-deleted",
   });
   if (organizationId) returnQuery.set("organizationId", organizationId);
@@ -431,6 +476,7 @@ export async function saveMarketplaceFactoryCapacityEntryAction(
   try {
     await saveMarketplaceFactoryCapacityEntry(user.id, {
       marketplaceAccountId: text(formData, "marketplaceAccountId"),
+      moduleKey: text(formData, "moduleKey"),
       entryId: text(formData, "entryId") || undefined,
       capacityMonth: text(formData, "capacityMonth"),
       totalCapacity: text(formData, "totalCapacity"),
@@ -461,6 +507,7 @@ export async function deleteMarketplaceFactoryCapacityEntryAction(
       user.id,
       text(formData, "marketplaceAccountId"),
       text(formData, "entryId"),
+      text(formData, "moduleKey"),
     );
   } catch (error) {
     if (error instanceof MarketplaceError) return { error: error.message };

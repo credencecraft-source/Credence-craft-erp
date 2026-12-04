@@ -3,6 +3,7 @@ import { ArrowRight, Layers3, UsersRound } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Page from "@/components/ui/Page";
 import Section from "@/components/ui/Section";
+import { requirePlatformConfigurationPageAccess } from "@/lib/auth/platform-session-manager";
 
 const pricingOptions = [
   {
@@ -19,7 +20,9 @@ const pricingOptions = [
   },
 ];
 
-export default function PlatformPlanERPPage() {
+export default async function PlatformPlanERPPage() {
+  await requirePlatformConfigurationPageAccess();
+
   return (
     <Page as="div" className="max-w-6xl">
       <Section className="space-y-6">

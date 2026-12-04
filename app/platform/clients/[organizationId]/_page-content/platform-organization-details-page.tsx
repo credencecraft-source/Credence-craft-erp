@@ -22,6 +22,7 @@ import Select from "@/components/ui/Select";
 import Page from "@/components/ui/Page";
 import Section from "@/components/ui/Section";
 import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import { assignOrganizationPlatformVersion, getOrganizationClient, listPlatformVersions } from "@/lib/services/platform/client-service";
 import { listOrganizationSegmentPricing, resetOrganizationSegmentPrice, setOrganizationSegmentCustomPrice } from "@/lib/services/platform/organization-segment-pricing-service";
 import { deleteOrganizationFromPlatform, forceDeleteOrganizationFromPlatform, getOrganizationDeletionEligibility, ORGANIZATION_DELETE_RETENTION_DAYS, updateOrganizationApprovalStatusWithTransition } from "@/lib/services/organizations/organization-service";
@@ -94,6 +95,9 @@ export default async function PlatformOrganizationDetailsPage({
   const { organizationId } = await params;
   const query = (await searchParams) ?? {};
   const platformAdmin = await requirePlatformSessionAdmin();
+  if (platformAdmin.role !== "SUPER_ADMIN" && platformAdmin.team_role !== "CMO") {
+    redirect(getPlatformFallbackRoute(platformAdmin));
+  }
   const [organization, platformVersions] = await Promise.all([
     getOrganizationClient(organizationId),
     listPlatformVersions(),

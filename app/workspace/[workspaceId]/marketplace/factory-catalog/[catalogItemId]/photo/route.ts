@@ -6,6 +6,7 @@ import {
   getMarketplaceFactoryCatalogPhoto,
   MarketplaceError,
 } from "@/lib/services/marketplace/marketplace-service";
+import { isMarketplaceServiceModuleKey } from "@/lib/services/marketplace/marketplace-service-module-catalog";
 
 export async function GET(
   request: Request,
@@ -18,11 +19,14 @@ export async function GET(
   }
 
   const marketplaceAccountId = new URL(request.url).searchParams.get("marketplaceAccountId");
-  if (!marketplaceAccountId) return new Response(null, { status: 404 });
+  const moduleKey = new URL(request.url).searchParams.get("serviceModule");
+  if (!marketplaceAccountId || !isMarketplaceServiceModuleKey(moduleKey)) {
+    return new Response(null, { status: 404 });
+  }
 
   let photo: Awaited<ReturnType<typeof getMarketplaceFactoryCatalogPhoto>> = null;
   try {
-    photo = await getMarketplaceFactoryCatalogPhoto(user.id, marketplaceAccountId, catalogItemId);
+    photo = await getMarketplaceFactoryCatalogPhoto(user.id, marketplaceAccountId, catalogItemId, moduleKey);
   } catch (error) {
     if (error instanceof MarketplaceError) return new Response(null, { status: 404 });
     throw error;

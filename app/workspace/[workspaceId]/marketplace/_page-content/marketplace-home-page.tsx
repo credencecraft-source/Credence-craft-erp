@@ -5,21 +5,27 @@ import Page from "@/components/ui/Page";
 import { requireSessionUser } from "@/lib/auth/session-manager";
 import {
   listMarketplaceListings,
+  listMarketplaceRequirements,
+  listMarketplaceInquiries,
   listMarketplacePurchaseOrders,
   listMarketplaceSalesConfirmations,
   listMarketplaceWriteAccounts,
   listMarketplaceFactoryCatalogItems,
   listMarketplaceFactoryCapacityEntries,
+  listMarketplaceServiceModules,
   getMarketplaceAccountProfile,
   getMarketplaceFactoryProfileForOrganization,
   listOwnedMarketplaceListings,
   MarketplaceError,
 } from "@/lib/services/marketplace/marketplace-service";
+import { isMarketplaceServiceModuleKey } from "@/lib/services/marketplace/marketplace-service-module-catalog";
 import AdvancedMarketplaceWorkspace, {
   type MarketplaceConfirmationView,
   type MarketplaceDataErrorView,
   type MarketplaceFactoryCatalogItemView,
   type MarketplaceListingView,
+  type MarketplaceRequirementView,
+  type MarketplaceInquiryView,
   type MarketplaceAccountView,
   type MarketplaceAccountProfileView,
   type MarketplacePurchaseOrderView,
@@ -128,11 +134,7 @@ export default async function MarketplaceHomePage({
   const requestedMarketplaceAccountId = firstValue(query.marketplaceAccountId);
   const organizationId = mode === "order" ? firstValue(query.organizationId) ?? null : null;
 
-  const [factoryResult, brandResult, marketplaceAccountsResult, organizationProfileResult] = await Promise.all([
-    loadMarketplaceData("Factory listings", () =>
-      listMarketplaceListings(user.id, { providerType: "FACTORY" })),
-    loadMarketplaceData("Brand orders", () =>
-      listMarketplaceListings(user.id, { providerType: "BRAND" })),
+  const [marketplaceAccountsResult, organizationProfileResult] = await Promise.all([
     loadMarketplaceData("Marketplace accounts", () =>
       listMarketplaceWriteAccounts(user.id)),
     organizationId
@@ -141,8 +143,6 @@ export default async function MarketplaceHomePage({
       : Promise.resolve({ data: null, error: null }),
   ]);
   const errors: MarketplaceDataErrorView[] = [
-    factoryResult.error,
-    brandResult.error,
     marketplaceAccountsResult.error,
     organizationProfileResult.error,
   ].filter((error): error is MarketplaceDataErrorView => error !== null);
@@ -179,8 +179,43 @@ export default async function MarketplaceHomePage({
     });
   }
 
+  const marketplaceServiceModulesResult = selectedMarketplaceAccount
+    ? await loadMarketplaceData("Marketplace service modules", () =>
+        listMarketplaceServiceModules(user.id, selectedMarketplaceAccount.marketplaceAccountId))
+    : { data: [], error: null };
+  if (marketplaceServiceModulesResult.error) errors.push(marketplaceServiceModulesResult.error);
+  const marketplaceServiceModules = marketplaceServiceModulesResult.data ?? [];
+  const activeMarketplaceServiceModules = marketplaceServiceModules.filter((module) => module.isEnabled);
+  const requestedServiceModuleKey = firstValue(query.serviceModule);
+  const requestedServiceModule = isMarketplaceServiceModuleKey(requestedServiceModuleKey)
+    ? activeMarketplaceServiceModules.find((module) => module.key === requestedServiceModuleKey)
+    : undefined;
+  const initialServiceModule = requestedServiceModule
+    ?? activeMarketplaceServiceModules[0]
+    ?? null;
+  const selectedModuleKey = initialServiceModule?.key;
+  const [factoryResult, brandResult, requirementsResult] = selectedModuleKey
+    ? await Promise.all([
+        loadMarketplaceData("Factory listings", () =>
+          listMarketplaceListings(user.id, { providerType: "FACTORY", moduleKey: selectedModuleKey })),
+        loadMarketplaceData("Brand orders", () =>
+          listMarketplaceListings(user.id, { providerType: "BRAND", moduleKey: selectedModuleKey })),
+        loadMarketplaceData("Brand requirements", () =>
+          listMarketplaceRequirements(user.id, { moduleKey: selectedModuleKey })),
+      ])
+    : [
+        { data: [], error: null },
+        { data: [], error: null },
+        { data: [], error: null },
+      ];
+  errors.push(
+    ...[factoryResult.error, brandResult.error, requirementsResult.error]
+      .filter((error): error is MarketplaceDataErrorView => error !== null),
+  );
+
   let ownedListings: MarketplaceListingView[] = [];
   let confirmations: MarketplaceConfirmationView[] = [];
+  let inquiries: MarketplaceInquiryView[] = [];
   let purchaseOrders: MarketplacePurchaseOrderView[] = [];
   let factoryCatalogItems: MarketplaceFactoryCatalogItemView[] = [];
   let factoryCapacityEntries: {
@@ -195,7 +230,7 @@ export default async function MarketplaceHomePage({
   let marketplaceAccountProfile: MarketplaceAccountProfileView | null =
     organizationProfileResult.data?.profile ?? null;
 
-  if (selectedMarketplaceAccount) {
+  if (selectedMarketplaceAccount && selectedModuleKey) {
     const marketplaceAccountId = selectedMarketplaceAccount.marketplaceAccountId;
     const [
       ownedListingsResult,
@@ -204,27 +239,30 @@ export default async function MarketplaceHomePage({
       capacityEntriesResult,
     ] = await Promise.all([
       loadMarketplaceData("My styles", () =>
-        listOwnedMarketplaceListings(user.id, marketplaceAccountId)),
+        listOwnedMarketplaceListings(user.id, marketplaceAccountId, selectedModuleKey)),
       organizationId
         ? Promise.resolve({ data: null, error: null })
         : loadMarketplaceData("Marketplace account profile", () =>
             getMarketplaceAccountProfile(user.id, marketplaceAccountId)),
       loadMarketplaceData("Customer confirmations", () =>
-        listMarketplaceSalesConfirmations(user.id, marketplaceAccountId, "CUSTOMER")),
+        listMarketplaceSalesConfirmations(user.id, marketplaceAccountId, "CUSTOMER", selectedModuleKey)),
       loadMarketplaceData("Factory capacity calendar", () =>
-        listMarketplaceFactoryCapacityEntries(user.id, marketplaceAccountId)),
+        listMarketplaceFactoryCapacityEntries(user.id, marketplaceAccountId, selectedModuleKey)),
     ]);
     const [
       supplierConfirmationsResult,
       customerPurchaseOrdersResult,
       supplierPurchaseOrdersResult,
+      marketplaceInquiriesResult,
     ] = await Promise.all([
       loadMarketplaceData("Supplier confirmations", () =>
-        listMarketplaceSalesConfirmations(user.id, marketplaceAccountId, "SUPPLIER")),
+        listMarketplaceSalesConfirmations(user.id, marketplaceAccountId, "SUPPLIER", selectedModuleKey)),
       loadMarketplaceData("Customer purchase orders", () =>
-        listMarketplacePurchaseOrders(user.id, marketplaceAccountId, "CUSTOMER")),
+        listMarketplacePurchaseOrders(user.id, marketplaceAccountId, "CUSTOMER", selectedModuleKey)),
       loadMarketplaceData("Supplier purchase orders", () =>
-        listMarketplacePurchaseOrders(user.id, marketplaceAccountId, "SUPPLIER")),
+        listMarketplacePurchaseOrders(user.id, marketplaceAccountId, "SUPPLIER", selectedModuleKey)),
+      loadMarketplaceData("Marketplace inquiries", () =>
+        listMarketplaceInquiries(user.id, marketplaceAccountId, selectedModuleKey)),
     ]);
 
     errors.push(
@@ -236,6 +274,7 @@ export default async function MarketplaceHomePage({
         supplierConfirmationsResult.error,
         customerPurchaseOrdersResult.error,
         supplierPurchaseOrdersResult.error,
+        marketplaceInquiriesResult.error,
       ].filter((error): error is MarketplaceDataErrorView => error !== null),
     );
 
@@ -263,6 +302,19 @@ export default async function MarketplaceHomePage({
         confirmationNumber: confirmation.confirmation_number,
       })),
     ];
+    inquiries = (marketplaceInquiriesResult.data ?? []).map((inquiry) => ({
+      id: inquiry.id,
+      targetTitle: inquiry.target_title,
+      targetCategory: inquiry.target_category,
+      senderAccountName: inquiry.sender_account_name,
+      recipientAccountName: inquiry.recipient_account_name,
+      message: inquiry.message,
+      responseMessage: inquiry.response_message,
+      respondedAt: inquiry.responded_at?.toISOString() ?? null,
+      status: inquiry.status,
+      createdAt: inquiry.created_at.toISOString(),
+      direction: inquiry.direction,
+    }));
     purchaseOrders = [
       ...(customerPurchaseOrdersResult.data ?? []).map((order) => ({
         id: order.id,
@@ -281,7 +333,7 @@ export default async function MarketplaceHomePage({
     ];
 
     const factoryCatalogResult = await loadMarketplaceData("Factory Catalog", () =>
-      listMarketplaceFactoryCatalogItems(user.id, marketplaceAccountId));
+      listMarketplaceFactoryCatalogItems(user.id, marketplaceAccountId, selectedModuleKey));
     if (factoryCatalogResult.error) errors.push(factoryCatalogResult.error);
     factoryCatalogItems = (factoryCatalogResult.data ?? []).map((item) => ({
       id: item.id,
@@ -290,7 +342,7 @@ export default async function MarketplaceHomePage({
       gender: item.gender,
       styleName: item.style_name,
       photoUrl: item.photo_content_type
-        ? `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}/photo?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}`
+        ? `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}/photo?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}&serviceModule=${encodeURIComponent(selectedModuleKey)}`
         : null,
     }));
   }
@@ -301,26 +353,37 @@ export default async function MarketplaceHomePage({
   }));
   const clientFactoryListings = (factoryResult.data ?? []).map(serializeListing);
   const clientBrandListings = (brandResult.data ?? []).map(serializeListing);
-
+  const clientBrandRequirements: MarketplaceRequirementView[] = (requirementsResult.data ?? []).map((requirement) => ({
+    id: requirement.id,
+    category: requirement.category,
+    title: requirement.title,
+    description: requirement.description,
+    requiredQuantity: requirement.required_quantity?.toString() ?? null,
+    unit: requirement.unit,
+    targetDate: requirement.target_date?.toISOString().slice(0, 10) ?? null,
+    locationCity: requirement.location_city,
+    locationState: requirement.location_state,
+    locationCountry: requirement.location_country,
+    createdAt: requirement.created_at.toISOString(),
+    displayName: requirement.account.display_name,
+  }));
   return (
     <Page as="div" className="h-dvh max-w-none p-0 lg:p-0">
       <AdvancedMarketplaceWorkspace
         workspaceId={workspaceId}
-        user={{
-          fullName: user.full_name,
-          profileName: user.profile_name,
-          email: user.email,
-          workspaceId: user.workspace_id,
-        }}
-        initialMode={mode}
+        initialMode={initialServiceModule?.mode ?? mode}
         initialTab={queryTab(firstValue(query.tab))}
+        availableServiceModules={activeMarketplaceServiceModules}
+        selectedServiceModuleKey={initialServiceModule?.key ?? null}
         selectedMarketplaceAccountId={selectedMarketplaceAccount?.marketplaceAccountId ?? ""}
         organizationId={organizationId}
         factoryListings={clientFactoryListings}
         brandListings={clientBrandListings}
+        brandRequirements={clientBrandRequirements}
         ownedListings={ownedListings}
         factoryCatalogItems={factoryCatalogItems}
         confirmations={confirmations}
+        inquiries={inquiries}
         purchaseOrders={purchaseOrders}
         marketplaceAccounts={clientMarketplaceAccounts}
         marketplaceAccountProfile={marketplaceAccountProfile}

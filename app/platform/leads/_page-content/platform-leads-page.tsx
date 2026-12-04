@@ -6,7 +6,10 @@ import {
   listPlatformLeads,
 } from "@/lib/services/platform/platform-lead-service";
 import { listPlatformSalesManagers } from "@/lib/services/platform/platform-sales-manager-service";
-import { getPlatformNavigationAccess } from "@/lib/auth/platform-navigation-access";
+import {
+  getPlatformFallbackRoute,
+  getPlatformNavigationAccess,
+} from "@/lib/auth/platform-navigation-access";
 import PlatformLeadsWorkspace from "./platform-leads-workspace";
 
 export default async function PlatformLeadsPage() {
@@ -17,7 +20,7 @@ export default async function PlatformLeadsPage() {
     && admin.team_role !== "SALES_MANAGER"
     && !(admin.role === "ADMIN" && admin.team_role === null)
   ) {
-    redirect("/platform/organisations");
+    redirect(getPlatformFallbackRoute(admin));
   }
   const [leadRows, appLoginRows, salesManagers] = await Promise.all([
     listPlatformLeads(),

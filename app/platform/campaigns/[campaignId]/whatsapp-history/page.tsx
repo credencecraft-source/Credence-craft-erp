@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import {
   getPlatformCampaign,
 } from "@/lib/services/platform/platform-campaign-service";
@@ -18,7 +19,7 @@ export default async function PlatformWhatsAppSendHistoryRoute({
     && admin.team_role !== "CMO"
     && admin.team_role !== "SALES_MANAGER"
   ) {
-    redirect("/platform/organisations");
+    redirect(getPlatformFallbackRoute(admin));
   }
 
   const { campaignId } = await params;

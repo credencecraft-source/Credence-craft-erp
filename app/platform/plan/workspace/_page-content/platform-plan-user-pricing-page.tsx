@@ -5,7 +5,7 @@ import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Page from "@/components/ui/Page";
 import Section from "@/components/ui/Section";
-import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { requirePlatformConfigurationPageAccess } from "@/lib/auth/platform-session-manager";
 import { getPlatformPricingSettings, updatePlatformPricingSettings } from "@/lib/services/platform/pricing-mode-service";
 
 export default async function PlatformPlanUserPricingPage({
@@ -13,15 +13,15 @@ export default async function PlatformPlanUserPricingPage({
 }: {
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
-  const [admin, settings, query] = await Promise.all([
-    requirePlatformSessionAdmin(),
+  const admin = await requirePlatformConfigurationPageAccess();
+  const [settings, query] = await Promise.all([
     getPlatformPricingSettings(),
     searchParams,
   ]);
 
   async function updateUserRateAction(formData: FormData) {
     "use server";
-    await requirePlatformSessionAdmin();
+    await requirePlatformConfigurationPageAccess();
     try {
       await updatePlatformPricingSettings({
         userMonthlyPrice: String(formData.get("userMonthlyPrice") || ""),
@@ -34,7 +34,7 @@ export default async function PlatformPlanUserPricingPage({
 
   async function updateModeAction(formData: FormData) {
     "use server";
-    await requirePlatformSessionAdmin();
+    await requirePlatformConfigurationPageAccess();
     const isActive = String(formData.get("isActive") || "") === "true";
     try {
       await updatePlatformPricingSettings({ mode: "USER_BASED", isActive });

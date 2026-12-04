@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@prisma/client";
 
 const mocks = vi.hoisted(() => {
@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => {
       create: vi.fn(),
       findMany: vi.fn(),
       findFirst: vi.fn(),
+      groupBy: vi.fn(),
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -60,6 +61,13 @@ const mocks = vi.hoisted(() => {
       findFirst: vi.fn(),
       findMany: vi.fn(),
       upsert: vi.fn(),
+    },
+    marketplaceAccountServiceModule: {
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      updateMany: vi.fn(),
+      create: vi.fn(),
     },
     marketplaceAuditEvent: {
       create: vi.fn(),
@@ -104,17 +112,27 @@ import {
   createMarketplaceListing,
   deleteMarketplaceFactoryCatalogItem,
   getPublicMarketplaceFeed,
+  getPublicMarketplaceFactoryCatalogPhoto,
+  getPublicMarketplaceFactoryCatalogPage,
   getPublicMarketplaceFactoryProfile,
   getPublicMarketplaceOrder,
   getMarketplaceAccountProfile,
+  listMarketplaceInquiries,
   listMarketplaceListings,
+  listMarketplaceRequirements,
+  listMarketplaceServiceModules,
   listMarketplaceFactoryCatalogItems,
   saveMarketplaceFactoryCapacityEntry,
+  setMarketplaceServiceModuleEnabled,
   submitDirectMarketplacePurchaseOrder,
   updateMarketplaceFactoryCatalogItem,
 } from "./marketplace-service";
 
 describe("Marketplace service", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.requireOrganizationContext.mockResolvedValue({
@@ -153,6 +171,7 @@ describe("Marketplace service", () => {
     });
     mocks.tx.auditEvent.create.mockResolvedValue({});
     mocks.tx.marketplaceListing.findMany.mockResolvedValue([]);
+    mocks.tx.marketplaceFactoryCatalogItem.groupBy.mockResolvedValue([]);
     mocks.tx.marketplaceAccountMember.findFirst.mockResolvedValue({
       account: {
         id: "org-public-1",
@@ -162,6 +181,7 @@ describe("Marketplace service", () => {
         organization_id: "org_internal_1",
       },
     });
+    mocks.tx.marketplaceAccountServiceModule.findFirst.mockResolvedValue({ id: "module_activation_1" });
     mocks.tx.marketplaceAccount.findFirst.mockResolvedValue({
       id: "org-public-1",
       display_name: "TEST TEXTILES",
@@ -177,6 +197,7 @@ describe("Marketplace service", () => {
   it("writes normalized listing data to the authorized internal organization and audits it", async () => {
     await createMarketplaceListing("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "CAD_PATTERN",
       providerType: "RAW_MATERIAL_SUPPLIER",
       category: "RAW_MATERIAL",
       title: "Cotton fabric",
@@ -214,6 +235,7 @@ describe("Marketplace service", () => {
   it("rejects malformed or negative quantities before authorization or persistence", async () => {
     await expect(createMarketplaceListing("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_FACTORY",
       providerType: "FACTORY",
       category: "FACTORY_CAPACITY",
       title: "Cut and sew",
@@ -332,6 +354,10 @@ describe("Marketplace service", () => {
       ])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
+    mocks.tx.marketplaceFactoryCatalogItem.groupBy.mockResolvedValue([
+      { marketplace_account_id: "account_internal_1", category: "WE" },
+      { marketplace_account_id: "account_internal_2", category: "KNIT" },
+    ]);
 
     const feed = await getPublicMarketplaceFeed();
 
@@ -351,10 +377,17 @@ describe("Marketplace service", () => {
         { id: "listing_public_1", capacityQuantity: "5000" },
         { id: "listing_public_2", capacityQuantity: null },
       ],
+      factoryProductCategories: ["WE"],
     });
+    expect(feed.factories[1].factoryProductCategories).toEqual(["KNIT"]);
     expect(feed.factories[0]).not.toHaveProperty("marketplaceAccountId");
     expect(feed.factories[0]).not.toHaveProperty("serverAccountId");
     expect(JSON.stringify(feed.factories)).not.toContain("account_internal_");
+    expect(mocks.tx.marketplaceFactoryCatalogItem.groupBy).toHaveBeenCalledWith({
+      by: ["marketplace_account_id", "category"],
+      where: { marketplace_account_id: { in: ["account_internal_1", "account_internal_2"] } },
+      orderBy: [{ marketplace_account_id: "asc" }, { category: "asc" }],
+    });
 
     for (const [query] of mocks.tx.marketplaceListing.findMany.mock.calls) {
       expect(query.where).toMatchObject({
@@ -371,6 +404,7 @@ describe("Marketplace service", () => {
   it("persists factory monthly capacity as an organization-owned listing", async () => {
     await createMarketplaceListing("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_ORDERS",
       providerType: "FACTORY",
       category: "FACTORY_CAPACITY",
       title: "December production capacity",
@@ -393,6 +427,8 @@ describe("Marketplace service", () => {
   });
 
   it("returns an active verified factory profile with Decimal capacity safely serialized", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-15T12:00:00.000Z"));
     mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
       id: "listing_public_1",
       marketplace_account_id: "account_internal_1",
@@ -431,10 +467,12 @@ describe("Marketplace service", () => {
       unit: "PCS",
     }]);
     mocks.tx.marketplaceFactoryCatalogItem.findMany.mockResolvedValue([{
+      id: "catalog_item_1",
       category: "WOVEN",
       subcategory: "JACKETS",
       gender: "UNISEX",
       style_name: "FIELD JACKET",
+      photo_content_type: "image/webp",
     }]);
 
     const profile = await getPublicMarketplaceFactoryProfile("listing_public_1");
@@ -442,15 +480,17 @@ describe("Marketplace service", () => {
     expect(profile).toMatchObject({
       id: "listing_public_1",
       account: { displayName: "VERIFIED FACTORY", isVerified: true },
-      capacity: [{
+      capacity: expect.arrayContaining([{
+        month: "2026-12",
         totalCapacity: "1000",
         bookedCapacity: "250",
         availableCapacity: "750",
         unit: "PCS",
         source: "LEDGER",
-      }],
-      catalog: [{ category: "WOVEN", subcategory: "JACKETS", gender: "UNISEX", styleName: "FIELD JACKET" }],
+      }]),
+      catalog: [{ category: "WOVEN", subcategory: "JACKETS", gender: "UNISEX", styleName: "FIELD JACKET", hasPhoto: true }],
     });
+    expect(profile?.capacity).toHaveLength(6);
     expect(JSON.stringify(profile)).not.toContain("account_internal_1");
     expect(mocks.tx.marketplaceListing.findFirst.mock.calls[0][0].where).toMatchObject({
       id: "listing_public_1",
@@ -460,6 +500,106 @@ describe("Marketplace service", () => {
     expect(mocks.tx.marketplaceAccount.findFirst.mock.calls[0][0].select).not.toHaveProperty("email");
     expect(mocks.tx.marketplaceAccount.findFirst.mock.calls[0][0].select).not.toHaveProperty("gst_number");
     expect(mocks.tx.marketplaceFactoryCatalogItem.findMany.mock.calls[0][0].select).not.toHaveProperty("photo_data");
+  });
+
+  it("pages through a verified factory's public catalog without exposing photo data", async () => {
+    mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
+      id: "listing_public_1",
+      marketplace_account_id: "account_public_1",
+      account: { display_name: "VERIFIED FACTORY" },
+    });
+    mocks.tx.marketplaceFactoryCatalogItem.findMany.mockResolvedValue(
+      Array.from({ length: 25 }, (_, index) => ({
+        id: `catalog_${index + 1}`,
+        category: "WOVEN",
+        subcategory: "JACKETS",
+        gender: "UNISEX",
+        style_name: `STYLE ${index + 1}`,
+      })),
+    );
+
+    const page = await getPublicMarketplaceFactoryCatalogPage("listing_public_1");
+
+    expect(page).toMatchObject({
+      factoryName: "VERIFIED FACTORY",
+      hasMore: true,
+      nextCursor: "catalog_24",
+    });
+    expect(page?.items).toHaveLength(24);
+    expect(mocks.tx.marketplaceListing.findFirst.mock.calls[0][0].where).toMatchObject({
+      id: "listing_public_1",
+      status: "PUBLISHED",
+      account: { is: { is_active: true, is_verified: true } },
+    });
+    expect(mocks.tx.marketplaceFactoryCatalogItem.findMany.mock.calls[0][0]).toMatchObject({
+      where: { marketplace_account_id: "account_public_1" },
+      take: 25,
+    });
+    expect(mocks.tx.marketplaceFactoryCatalogItem.findMany.mock.calls[0][0].select).not.toHaveProperty("photo_data");
+  });
+
+  it("rejects a catalog cursor that does not belong to the verified factory", async () => {
+    mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
+      id: "listing_public_1",
+      marketplace_account_id: "account_public_1",
+      account: { display_name: "VERIFIED FACTORY" },
+    });
+    mocks.tx.marketplaceFactoryCatalogItem.findFirst.mockResolvedValue(null);
+
+    const page = await getPublicMarketplaceFactoryCatalogPage("listing_public_1", "other_account_item");
+
+    expect(page).toBeNull();
+    expect(mocks.tx.marketplaceFactoryCatalogItem.findFirst.mock.calls[0][0].where).toEqual({
+      id: "other_account_item",
+      marketplace_account_id: "account_public_1",
+    });
+    expect(mocks.tx.marketplaceFactoryCatalogItem.findMany).not.toHaveBeenCalled();
+  });
+
+  it("serves a catalog photo only for an item owned by a published verified factory", async () => {
+    const photoBytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47]);
+    mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
+      marketplace_account_id: "account_public_1",
+    });
+    mocks.tx.marketplaceFactoryCatalogItem.findFirst.mockResolvedValue({
+      photo_data: photoBytes,
+      photo_content_type: "image/png",
+    });
+
+    await expect(getPublicMarketplaceFactoryCatalogPhoto("listing_public_1", "catalog_item_1"))
+      .resolves.toEqual({ bytes: photoBytes, contentType: "image/png" });
+
+    expect(mocks.tx.marketplaceListing.findFirst.mock.calls[0][0].where).toMatchObject({
+      id: "listing_public_1",
+      status: "PUBLISHED",
+      account: { is: { is_active: true, is_verified: true } },
+    });
+    expect(mocks.tx.marketplaceFactoryCatalogItem.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "catalog_item_1",
+        marketplace_account_id: "account_public_1",
+      },
+      select: { photo_data: true, photo_content_type: true },
+    });
+  });
+
+  it("does not return photos for unpublished factories or missing catalog photos", async () => {
+    mocks.tx.marketplaceListing.findFirst.mockResolvedValue(null);
+
+    await expect(getPublicMarketplaceFactoryCatalogPhoto("listing_private_1", "catalog_item_1"))
+      .resolves.toBeNull();
+    expect(mocks.tx.marketplaceFactoryCatalogItem.findFirst).not.toHaveBeenCalled();
+
+    mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
+      marketplace_account_id: "account_public_1",
+    });
+    mocks.tx.marketplaceFactoryCatalogItem.findFirst.mockResolvedValue({
+      photo_data: null,
+      photo_content_type: null,
+    });
+
+    await expect(getPublicMarketplaceFactoryCatalogPhoto("listing_public_1", "catalog_item_1"))
+      .resolves.toBeNull();
   });
 
   it("serves only published brand listings or open requirements as public order detail", async () => {
@@ -599,15 +739,133 @@ describe("Marketplace service", () => {
   });
 
   it("filters factory and brand listings for the marketplace header switch", async () => {
-    await listMarketplaceListings("user_1", { providerType: "FACTORY" });
+    await listMarketplaceListings("user_1", { providerType: "FACTORY", moduleKey: "BULK_FACTORY" });
 
     expect(mocks.tx.marketplaceListing.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         provider_type: "FACTORY",
         status: "PUBLISHED",
+        module_key: "BULK_FACTORY",
       }),
       take: 24,
     }));
+  });
+
+  it("filters owned requirements by the selected Marketplace module", async () => {
+    await listMarketplaceRequirements("user_1", { moduleKey: "SAMPLE_ORDERS" });
+
+    expect(mocks.tx.marketplaceRequirement.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ module_key: "SAMPLE_ORDERS" }),
+    }));
+  });
+
+  it("rejects module writes when the Marketplace module is disabled", async () => {
+    mocks.tx.marketplaceAccountServiceModule.findFirst.mockResolvedValue(null);
+
+    await expect(createMarketplaceListing("user_1", {
+      marketplaceAccountId: "org-public-1",
+      moduleKey: "SAMPLE_ORDERS",
+      providerType: "BRAND",
+      category: "FINISHED_GOODS",
+      title: "Sample order",
+      description: "A sample order for review.",
+      minimumOrderQuantity: "1",
+      unit: "PCS",
+      currency: "INR",
+    })).rejects.toThrow("Activate this Marketplace master module");
+
+    expect(mocks.tx.marketplaceListing.create).not.toHaveBeenCalled();
+  });
+
+  it("returns saved module state only for a managed Marketplace account", async () => {
+    mocks.tx.marketplaceAccountMember.findFirst.mockResolvedValue({
+      account: {
+        id: "account_1",
+        display_name: "ACCOUNT",
+        is_active: true,
+        is_verified: true,
+        organization_id: null,
+      },
+    });
+    mocks.tx.marketplaceAccountServiceModule.findMany.mockResolvedValue([
+      { module_key: "BULK_ORDERS", is_enabled: true },
+    ]);
+
+    const modules = await listMarketplaceServiceModules("user_1", "account_1");
+
+    expect(modules.find((module) => module.key === "BULK_ORDERS")?.isEnabled).toBe(true);
+    expect(modules.filter((module) => module.isEnabled)).toHaveLength(1);
+    expect(mocks.tx.marketplaceAccountServiceModule.findMany).toHaveBeenCalledWith({
+      where: { marketplace_account_id: "account_1" },
+      select: { module_key: true, is_enabled: true },
+    });
+  });
+
+  it("persists module activation and writes an audit event atomically", async () => {
+    mocks.tx.marketplaceAccountMember.findFirst.mockResolvedValue({
+      account: {
+        id: "account_1",
+        display_name: "ACCOUNT",
+        is_active: true,
+        is_verified: true,
+        organization_id: null,
+      },
+    });
+    mocks.tx.marketplaceAccountServiceModule.findUnique.mockResolvedValue(null);
+    mocks.tx.marketplaceAccountServiceModule.create.mockResolvedValue({ id: "module_1" });
+
+    const result = await setMarketplaceServiceModuleEnabled("user_1", {
+      marketplaceAccountId: "account_1",
+      moduleKey: "BULK_ORDERS",
+      isEnabled: true,
+    });
+
+    expect(result).toEqual({ moduleKey: "BULK_ORDERS", isEnabled: true });
+    expect(mocks.tx.marketplaceAccountServiceModule.create).toHaveBeenCalledWith({
+      data: {
+        marketplace_account_id: "account_1",
+        module_key: "BULK_ORDERS",
+        is_enabled: true,
+      },
+      select: { id: true },
+    });
+    expect(mocks.tx.marketplaceAuditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        marketplace_account_id: "account_1",
+        user_id: "user_1",
+        action: "SERVICE_MODULE_ACTIVATED",
+        entity_type: "MarketplaceAccountServiceModule",
+        entity_id: "module_1",
+        details: {
+          moduleKey: "BULK_ORDERS",
+          beforeEnabled: false,
+          afterEnabled: true,
+        },
+      }),
+    });
+  });
+
+  it("rejects module activation when the user is not an account manager", async () => {
+    mocks.tx.marketplaceAccountMember.findFirst.mockResolvedValue(null);
+
+    await expect(setMarketplaceServiceModuleEnabled("user_1", {
+      marketplaceAccountId: "account_1",
+      moduleKey: "BULK_ORDERS",
+      isEnabled: true,
+    })).rejects.toThrow("Only active Marketplace accounts can manage Marketplace records.");
+
+    expect(mocks.tx.marketplaceAccountServiceModule.create).not.toHaveBeenCalled();
+    expect(mocks.tx.marketplaceAuditEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects unknown module keys before database writes", async () => {
+    await expect(setMarketplaceServiceModuleEnabled("user_1", {
+      marketplaceAccountId: "account_1",
+      moduleKey: "UNKNOWN_MODULE",
+      isEnabled: true,
+    })).rejects.toThrow("Choose a valid Marketplace service module.");
+
+    expect(mocks.tx.marketplaceAccountServiceModule.create).not.toHaveBeenCalled();
   });
 
   it("creates an audited factory catalog item with validated image bytes and tenant ownership", async () => {
@@ -622,6 +880,7 @@ describe("Marketplace service", () => {
 
     await createMarketplaceFactoryCatalogItem("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_ORDERS",
       category: "tops",
       subcategory: "t-shirts",
       gender: "WOMEN",
@@ -653,6 +912,7 @@ describe("Marketplace service", () => {
   it("rejects unsupported image content and gender before writing a catalog item", async () => {
     await expect(createMarketplaceFactoryCatalogItem("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_ORDERS",
       category: "TOPS",
       subcategory: "T-SHIRTS",
       gender: "ANY",
@@ -662,6 +922,7 @@ describe("Marketplace service", () => {
 
     await expect(createMarketplaceFactoryCatalogItem("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_ORDERS",
       category: "TOPS",
       subcategory: "T-SHIRTS",
       gender: "WOMEN",
@@ -671,6 +932,7 @@ describe("Marketplace service", () => {
 
     await expect(createMarketplaceFactoryCatalogItem("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_ORDERS",
       category: "TOPS",
       subcategory: "T-SHIRTS",
       gender: "WOMEN",
@@ -685,10 +947,10 @@ describe("Marketplace service", () => {
   it("lists factory catalog items only under the authorized internal organization", async () => {
     mocks.tx.marketplaceFactoryCatalogItem.findMany.mockResolvedValue([]);
 
-    await listMarketplaceFactoryCatalogItems("user_1", "org-public-1");
+    await listMarketplaceFactoryCatalogItems("user_1", "org-public-1", "BULK_ORDERS");
 
     expect(mocks.tx.marketplaceFactoryCatalogItem.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { marketplace_account_id: "org-public-1" },
+      where: { marketplace_account_id: "org-public-1", module_key: "BULK_ORDERS" },
       take: 50,
     }));
   });
@@ -707,19 +969,20 @@ describe("Marketplace service", () => {
 
     await updateMarketplaceFactoryCatalogItem("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_ORDERS",
       itemId: "catalog_item_1",
       category: "TOPS",
       subcategory: "POLOS",
       gender: "WOMEN",
       styleName: "PIQUE POLO",
     });
-    await deleteMarketplaceFactoryCatalogItem("user_1", "org-public-1", "catalog_item_1");
+    await deleteMarketplaceFactoryCatalogItem("user_1", "org-public-1", "catalog_item_1", "BULK_ORDERS");
 
     expect(mocks.tx.marketplaceFactoryCatalogItem.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: "catalog_item_1", marketplace_account_id: "org-public-1" },
+      where: { id: "catalog_item_1", marketplace_account_id: "org-public-1", module_key: "BULK_ORDERS" },
     }));
     expect(mocks.tx.marketplaceFactoryCatalogItem.deleteMany).toHaveBeenCalledWith({
-      where: { id: "catalog_item_1", marketplace_account_id: "org-public-1" },
+      where: { id: "catalog_item_1", marketplace_account_id: "org-public-1", module_key: "BULK_ORDERS" },
     });
     expect(mocks.tx.marketplaceAuditEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ action: "FACTORY_CATALOG_ITEM_UPDATED" }),
@@ -734,6 +997,7 @@ describe("Marketplace service", () => {
 
     await saveMarketplaceFactoryCapacityEntry("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_ORDERS",
       capacityMonth: "2026-12",
       totalCapacity: "1000",
       bookedCapacity: "325.125",
@@ -763,6 +1027,7 @@ describe("Marketplace service", () => {
   it("rejects booked factory capacity above the monthly total", async () => {
     await expect(saveMarketplaceFactoryCapacityEntry("user_1", {
       marketplaceAccountId: "org-public-1",
+      moduleKey: "BULK_ORDERS",
       capacityMonth: "2026-12",
       totalCapacity: "100",
       bookedCapacity: "100.001",
@@ -777,6 +1042,7 @@ describe("Marketplace service", () => {
     mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
       id: "listing_2",
       marketplace_account_id: "supplier-account-1",
+      module_key: "BULK_FACTORY",
       organization_id: "org_internal_2",
       title: "Cotton fabric",
       category: "RAW_MATERIAL",
@@ -821,10 +1087,118 @@ describe("Marketplace service", () => {
     expect(mocks.tx.marketplaceAuditEvent.create).not.toHaveBeenCalled();
   });
 
+  it("lists inquiries only for the authorized account and marks received requests", async () => {
+    mocks.tx.marketplaceInquiry.findMany.mockResolvedValue([{
+      id: "inquiry_1",
+      listing_id: "listing_2",
+      requirement_id: null,
+      target_title: "Cut and sew",
+      target_category: "FACTORY_CAPACITY",
+      sender_account_name: "BUYER",
+      recipient_account_name: "TEST TEXTILES",
+      message: "CAPACITY BLOCK REQUEST",
+      response_message: null,
+      responded_at: null,
+      status: "OPEN",
+      created_at: new Date("2026-11-01T00:00:00.000Z"),
+      sender_account_id: "buyer-account",
+    }]);
+
+    const inquiries = await listMarketplaceInquiries("user_1", "org-public-1");
+
+    expect(mocks.tx.marketplaceInquiry.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        OR: [
+          { sender_account_id: "org-public-1" },
+          { recipient_account_id: "org-public-1" },
+        ],
+      },
+    }));
+    expect(inquiries).toHaveLength(1);
+    expect(inquiries[0]).toMatchObject({
+      id: "inquiry_1",
+      target_title: "Cut and sew",
+      direction: "RECEIVED",
+    });
+  });
+
+  it("returns six upcoming full months and marks months without capacity as unlisted", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-15T12:00:00.000Z"));
+    mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
+      id: "listing_1",
+      marketplace_account_id: "factory-account",
+    });
+    mocks.tx.marketplaceAccount.findFirst.mockResolvedValue({
+      id: "factory-account",
+      display_name: "TEST FACTORY",
+      city: null,
+      state: null,
+      country: null,
+      company_profile: null,
+      certifications_text: null,
+      specialized_in_text: null,
+      total_manpower: null,
+      skilled_manpower: null,
+      production_lines: null,
+      is_verified: true,
+    });
+    mocks.tx.marketplaceListing.findMany.mockResolvedValue([{
+      id: "listing_1",
+      provider_type: "FACTORY",
+      category: "FACTORY_CAPACITY",
+      title: "Cut and sew",
+      description: "Apparel manufacturing",
+      brand_name: null,
+      specifications: null,
+      minimum_order_quantity: null,
+      unit: "PCS",
+      capacity_month: "2026-11",
+      capacity_quantity: new Prisma.Decimal("500"),
+      price: null,
+      currency: "INR",
+      location_city: null,
+      location_state: null,
+      location_country: null,
+      created_at: new Date("2026-10-01T00:00:00.000Z"),
+    }]);
+    mocks.tx.marketplaceFactoryCapacityEntry.findMany.mockResolvedValue([]);
+    mocks.tx.marketplaceFactoryCatalogItem.findMany.mockResolvedValue([]);
+
+    const profile = await getPublicMarketplaceFactoryProfile("listing_1");
+
+    expect(profile?.capacity.map((entry) => entry.month)).toEqual([
+      "2026-11",
+      "2026-12",
+      "2027-01",
+      "2027-02",
+      "2027-03",
+      "2027-04",
+    ]);
+    expect(profile?.capacity[0]).toMatchObject({
+      totalCapacity: null,
+      bookedCapacity: null,
+      availableCapacity: "500",
+      source: "PUBLISHED_LISTING",
+    });
+    expect(profile?.capacity.slice(1).every((entry) =>
+      entry.totalCapacity === null && entry.bookedCapacity === null && entry.availableCapacity === null
+      && entry.source === "UNLISTED")).toBe(true);
+    expect(mocks.tx.marketplaceFactoryCapacityEntry.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        capacity_month: {
+          gte: new Date("2026-11-01T00:00:00.000Z"),
+          lt: new Date("2027-05-01T00:00:00.000Z"),
+        },
+      }),
+    }));
+  });
+
   it("accepts a listing into a tenant-scoped Marketplace acceptance record", async () => {
     mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
       id: "listing_2",
       marketplace_account_id: "supplier-account-1",
+      module_key: "BULK_FACTORY",
       title: "PRIVATE LABEL T-SHIRT",
     });
     mocks.tx.marketplaceAcceptance.findFirst.mockResolvedValue(null);
@@ -864,6 +1238,7 @@ describe("Marketplace service", () => {
     mocks.tx.marketplaceListing.findFirst.mockResolvedValue({
       id: "listing_own",
       marketplace_account_id: "org-public-1",
+      module_key: "BULK_FACTORY",
       title: "OWN LISTING",
     });
     mocks.tx.marketplaceAcceptance.findFirst.mockResolvedValue(null);
@@ -890,6 +1265,7 @@ describe("Marketplace service", () => {
       price: new Prisma.Decimal("230"),
       currency: "INR",
       delivery_date: null,
+      module_key: "BULK_FACTORY",
     });
     mocks.tx.marketplacePurchaseOrder.findUnique.mockResolvedValue(null);
     mocks.tx.marketplacePurchaseOrder.create.mockResolvedValue({

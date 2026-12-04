@@ -23,11 +23,15 @@ describe("PlatformSettingsLayout", () => {
     });
   });
 
-  it.each(["CMO", "CTO"] as const)("redirects %s views instead of raising a page error", async (teamRole) => {
+  it.each([
+    { teamRole: "CMO", path: "/platform/organisations" },
+    { teamRole: "CTO", path: "/platform/support-tickets" },
+    { teamRole: "SALES_MANAGER", path: "/platform/leads" },
+  ] as const)("redirects $teamRole views to an available module", async ({ teamRole, path }) => {
     requirePlatformSessionAdminMock.mockResolvedValue({ team_role: teamRole });
 
     await expect(PlatformSettingsLayout({ children: "Settings" })).rejects.toThrow(
-      "REDIRECT:/platform/organisations",
+      `REDIRECT:${path}`,
     );
   });
 

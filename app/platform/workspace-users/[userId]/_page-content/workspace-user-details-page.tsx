@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import Page from "@/components/ui/Page";
 import Section from "@/components/ui/Section";
-import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { requirePlatformPageNavigationPermission } from "@/lib/auth/platform-session-manager";
 import {
   getWorkspaceUser,
   deleteWorkspaceUser,
@@ -24,10 +24,8 @@ export default async function WorkspaceUserDetailsPage({
 }) {
   const { userId } = await params;
   const query = (await searchParams) ?? {};
-  const [user, platformAdmin] = await Promise.all([
-    getWorkspaceUser(userId),
-    requirePlatformSessionAdmin(),
-  ]);
+  const platformAdmin = await requirePlatformPageNavigationPermission("canAccessWorkspaceUsers");
+  const user = await getWorkspaceUser(userId);
   if (!user) notFound();
   const workspaceUserId = user.id;
 

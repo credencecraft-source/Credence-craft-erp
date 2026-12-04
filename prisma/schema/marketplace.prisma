@@ -47,6 +47,14 @@ enum MarketplacePurchaseOrderStatus {
   CANCELLED
 }
 
+enum MarketplaceServiceModuleKey {
+  BULK_ORDERS
+  SAMPLE_ORDERS
+  BULK_FACTORY
+  SAMPLE_FACTORY
+  CAD_PATTERN
+}
+
 model MarketplaceAccount {
   id                         String                           @id @default(cuid())
   organization_id            String?                          @unique
@@ -86,6 +94,7 @@ model MarketplaceAccount {
   supplierPurchaseOrders     MarketplacePurchaseOrder[]        @relation("MarketplacePurchaseOrderSupplier")
   factoryCatalogItems        MarketplaceFactoryCatalogItem[]
   capacityEntries             MarketplaceFactoryCapacityEntry[]
+  serviceModules              MarketplaceAccountServiceModule[]
   auditEvents                MarketplaceAuditEvent[]
 
   @@index([is_active, display_name])
@@ -95,6 +104,7 @@ model MarketplaceAccount {
 model MarketplaceFactoryCapacityEntry {
   id                     String            @id @default(cuid())
   marketplace_account_id  String
+  module_key             MarketplaceServiceModuleKey?
   capacity_month         DateTime          @db.Date
   total_capacity         Decimal           @db.Decimal(14, 3)
   booked_capacity        Decimal           @db.Decimal(14, 3)
@@ -105,8 +115,7 @@ model MarketplaceFactoryCapacityEntry {
   updated_at             DateTime          @updatedAt
   account                MarketplaceAccount @relation(fields: [marketplace_account_id], references: [id], onDelete: Restrict)
 
-  @@unique([marketplace_account_id, capacity_month])
-  @@index([marketplace_account_id, capacity_month])
+  @@unique([marketplace_account_id, module_key, capacity_month], map: "marketplace_capacity_account_module_month_key")
   @@map("marketplace_factory_capacity_entries")
 }
 
@@ -124,6 +133,20 @@ model MarketplaceAccountMember {
   @@unique([marketplace_account_id, workspace_user_id])
   @@index([workspace_user_id, is_active])
   @@map("marketplace_account_members")
+}
+
+model MarketplaceAccountServiceModule {
+  id                     String                      @id @default(cuid())
+  marketplace_account_id String
+  module_key             MarketplaceServiceModuleKey
+  is_enabled             Boolean                     @default(false)
+  created_at             DateTime                    @default(now())
+  updated_at             DateTime                    @updatedAt
+  account                MarketplaceAccount          @relation(fields: [marketplace_account_id], references: [id], onDelete: Restrict)
+
+  @@unique([marketplace_account_id, module_key])
+  @@index([marketplace_account_id, is_enabled])
+  @@map("marketplace_account_service_modules")
 }
 
 model MarketplaceAuditEvent {
@@ -154,6 +177,7 @@ model MarketplaceListing {
   id                     String                  @id @default(cuid())
   legacy_organization_id String?                 @map("organization_id")
   marketplace_account_id String
+  module_key             MarketplaceServiceModuleKey?
   created_by_user_id     String
   provider_type          MarketplaceProviderType
   category               MarketplaceCategory
@@ -181,6 +205,8 @@ model MarketplaceListing {
 
   @@index([status, category, created_at])
   @@index([marketplace_account_id, status, created_at])
+  @@index([module_key, status, category, created_at], map: "marketplace_listing_module_status_category_created_idx")
+  @@index([marketplace_account_id, module_key, status, created_at], map: "marketplace_listing_account_module_status_created_idx")
   @@map("marketplace_listings")
 }
 
@@ -188,6 +214,7 @@ model MarketplaceRequirement {
   id                 String                       @id @default(cuid())
   legacy_organization_id String?                  @map("organization_id")
   marketplace_account_id String
+  module_key         MarketplaceServiceModuleKey?
   created_by_user_id String
   category           MarketplaceCategory
   title              String                       @db.VarChar(180)
@@ -207,6 +234,8 @@ model MarketplaceRequirement {
 
   @@index([status, category, created_at])
   @@index([marketplace_account_id, status, created_at])
+  @@index([module_key, status, category, created_at], map: "marketplace_requirement_module_status_category_created_idx")
+  @@index([marketplace_account_id, module_key, status, created_at], map: "marketplace_requirement_account_module_status_created_idx")
   @@map("marketplace_requirements")
 }
 
@@ -218,6 +247,7 @@ model MarketplaceInquiry {
   legacy_recipient_organization_name String?       @map("recipient_organization_name")
   sender_account_id       String
   recipient_account_id    String
+  module_key              MarketplaceServiceModuleKey?
   created_by_user_id      String
   listing_id              String?
   requirement_id          String?
@@ -241,6 +271,8 @@ model MarketplaceInquiry {
 
   @@index([sender_account_id, status, created_at])
   @@index([recipient_account_id, status, created_at])
+  @@index([sender_account_id, module_key, status, created_at], map: "marketplace_inquiry_sender_module_status_created_idx")
+  @@index([recipient_account_id, module_key, status, created_at], map: "marketplace_inquiry_recipient_module_status_created_idx")
   @@index([listing_id])
   @@index([requirement_id])
   @@map("marketplace_inquiries")
@@ -251,6 +283,7 @@ model MarketplaceAcceptance {
   legacy_customer_org_id String?                   @map("customer_org_id")
   legacy_supplier_org_id String?                   @map("supplier_org_id")
   listing_id           String
+  module_key           MarketplaceServiceModuleKey?
   customer_account_id  String
   supplier_account_id  String
   created_by_user_id   String
@@ -270,6 +303,8 @@ model MarketplaceAcceptance {
   @@unique([listing_id, customer_account_id])
   @@index([customer_account_id, status, created_at])
   @@index([supplier_account_id, status, created_at])
+  @@index([customer_account_id, module_key, status, created_at], map: "marketplace_acceptance_customer_module_status_created_idx")
+  @@index([supplier_account_id, module_key, status, created_at], map: "marketplace_acceptance_supplier_module_status_created_idx")
   @@map("marketplace_acceptances")
 }
 
@@ -278,6 +313,7 @@ model MarketplaceSalesConfirmation {
   legacy_supplier_org_id String?                      @map("supplier_org_id")
   legacy_customer_org_id String?                      @map("customer_org_id")
   acceptance_id      String                           @unique
+  module_key         MarketplaceServiceModuleKey?
   supplier_account_id String
   customer_account_id String
   issued_by_user_id  String
@@ -300,6 +336,7 @@ model MarketplaceSalesConfirmation {
 
   @@unique([supplier_account_id, confirmation_number])
   @@index([customer_account_id, status, issued_at])
+  @@index([customer_account_id, module_key, status, issued_at], map: "marketplace_confirmation_customer_module_status_issued_idx")
   @@map("marketplace_sales_confirmations")
 }
 
@@ -308,6 +345,7 @@ model MarketplacePurchaseOrder {
   legacy_customer_org_id String?                    @map("customer_org_id")
   legacy_supplier_org_id String?                    @map("supplier_org_id")
   confirmation_id    String                        @unique
+  module_key         MarketplaceServiceModuleKey?
   customer_account_id String
   supplier_account_id String
   submitted_by_user_id String
@@ -329,6 +367,8 @@ model MarketplacePurchaseOrder {
 
   @@unique([customer_account_id, purchase_order_number])
   @@index([supplier_account_id, status, submitted_at])
+  @@index([customer_account_id, module_key, status, submitted_at], map: "marketplace_po_customer_module_status_submitted_idx")
+  @@index([supplier_account_id, module_key, status, submitted_at], map: "marketplace_po_supplier_module_status_submitted_idx")
   @@map("marketplace_purchase_orders")
 }
 
@@ -336,6 +376,7 @@ model MarketplaceFactoryCatalogItem {
   id                 String        @id @default(cuid())
   legacy_organization_id String?   @map("organization_id")
   marketplace_account_id String
+  module_key         MarketplaceServiceModuleKey?
   created_by_user_id String
   category           String        @db.VarChar(100)
   subcategory        String        @db.VarChar(100)
@@ -349,5 +390,6 @@ model MarketplaceFactoryCatalogItem {
   createdBy          WorkspaceUser @relation("MarketplaceFactoryCatalogCreator", fields: [created_by_user_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([marketplace_account_id, created_at])
+  @@index([marketplace_account_id, module_key, created_at], map: "marketplace_catalog_account_module_created_idx")
   @@map("marketplace_factory_catalog_items")
 }

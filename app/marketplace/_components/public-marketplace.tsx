@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Button from "@/components/ui/Button";
 import styles from "./marketplace-public-theme.module.css";
-import HeroDiscoveryHeader from "./hero-discovery-header";
+import MarketplaceDropdown from "./marketplace-dropdown";
+import MarketplaceFilterBar from "./marketplace-filter-bar";
 import BrandsSpotlightStrip, { type BrandSpotlight } from "./brands-spotlight-strip";
 import MarketplaceCardGrid from "./marketplace-card-grid";
 import PublicNavbar from "./public-navbar";
@@ -19,6 +20,7 @@ import type {
   PublicMarketplaceRecord,
 } from "./marketplace-types";
 import { formatMarketplaceLocation } from "./marketplace-types";
+import { marketplaceRecordMatchesFilters } from "./marketplace-filter-logic";
 
 function recordLocation(item: PublicMarketplaceRecord) {
   return formatMarketplaceLocation(item.city, item.state, item.country);
@@ -43,14 +45,15 @@ export default function PublicMarketplace({
   const [search, setSearch] = useState("");
   const [location, setLocation] = useState("");
   const [certification, setCertification] = useState("");
+  const [productCategory, setProductCategory] = useState("");
+  const [moq, setMoq] = useState("");
+  const [deliveryMonth, setDeliveryMonth] = useState("");
   const [sort, setSort] = useState("recommended");
-  const [selectedBrand, setSelectedBrand] = useState<BrandSpotlight | null>(null);
   const [shortlist, setShortlist] = useState<PublicMarketplaceRecord[]>([]);
   const [shortlistOpen, setShortlistOpen] = useState(false);
   const [toast, setToast] = useState("");
 
   const allRecords = useMemo(() => [...factoryRecords, ...orderRecords], [factoryRecords, orderRecords]);
-  const brands = brandProfiles;
   const syncShortlist = useCallback(() => {
     try {
       const savedEntries = readMarketplaceShortlist();
@@ -69,19 +72,51 @@ export default function PublicMarketplace({
     return () => window.removeEventListener(MARKETPLACE_SHORTLIST_EVENT, syncShortlist);
   }, [syncShortlist]);
 
-  const orderItems = useMemo(
-    () => orderRecords.filter((item) => !selectedBrand || selectedBrand.orderIds.includes(item.id)),
-    [orderRecords, selectedBrand],
-  );
-  const modeRecords = mode === "factory" ? factoryRecords : orderItems;
   const locations = useMemo(
-    () => Array.from(new Set(allRecords.map(recordLocation).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    () => Array.from(new Set([
+      ...allRecords.map(recordLocation),
+      ...brandProfiles.map((brand) => formatMarketplaceLocation(brand.city, brand.state, brand.country)),
+    ].filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [allRecords, brandProfiles],
+  );
+  const certifications = useMemo(
+    () => Array.from(new Set([
+      ...allRecords.map((item) => item.account.certifications),
+      ...brandProfiles.map((brand) => brand.certifications),
+    ].flatMap((value) => (value ?? "").split(/[,;\n]/).map((item) => item.trim()).filter(Boolean))))
+      .sort((a, b) => a.localeCompare(b)),
+    [allRecords, brandProfiles],
+  );
+  const productCategories = useMemo(
+    () => Array.from(new Set(factoryRecords.flatMap((item) => item.factoryProductCategories ?? [])))
+      .sort((a, b) => a.localeCompare(b)),
+    [factoryRecords],
+  );
+  const deliveryMonths = useMemo(
+    () => Array.from(new Set(allRecords.flatMap((item) => [
+      item.capacityMonth,
+      item.targetDate?.slice(0, 7) ?? null,
+      ...(item.factoryListings ?? []).map((listing) => listing.capacityMonth),
+    ]).filter((value): value is string => Boolean(value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)))))
+      .sort((a, b) => a.localeCompare(b))
+      .map((value) => ({
+        value,
+        label: new Intl.DateTimeFormat(undefined, {
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(new Date(`${value}-01T00:00:00.000Z`)),
+      })),
     [allRecords],
+  );
+  const ordersById = useMemo(
+    () => new Map(orderRecords.map((record) => [record.id, record])),
+    [orderRecords],
   );
   const filteredItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     const certificationQuery = certification.toLocaleLowerCase();
-    const filtered = modeRecords.filter((item) => {
+    const filtered = factoryRecords.filter((item) => {
       const searchText = [
         item.account.displayName,
         item.title,
@@ -102,7 +137,8 @@ export default function PublicMarketplace({
       const itemLocation = recordLocation(item);
       return (!query || searchText.includes(query))
         && (!location || itemLocation === location)
-        && (!certificationQuery || (item.account.certifications ?? "").toLocaleLowerCase().includes(certificationQuery));
+        && (!certificationQuery || (item.account.certifications ?? "").toLocaleLowerCase().includes(certificationQuery))
+        && marketplaceRecordMatchesFilters(item, { productCategory, moq, deliveryMonth });
     });
 
     return filtered.sort((a, b) => {
@@ -125,13 +161,47 @@ export default function PublicMarketplace({
       if (sort === "newest") return b.createdAt.localeCompare(a.createdAt);
       return b.account.isVerified === a.account.isVerified ? b.createdAt.localeCompare(a.createdAt) : Number(b.account.isVerified) - Number(a.account.isVerified);
     });
-  }, [certification, location, modeRecords, search, sort]);
+  }, [certification, deliveryMonth, factoryRecords, location, moq, productCategory, search, sort]);
+
+  const filteredBrands = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    const certificationQuery = certification.toLocaleLowerCase();
+    const filtered = brandProfiles.filter((brand) => {
+      const searchText = [
+        brand.displayName,
+        brand.companyProfile,
+        brand.specializations,
+        brand.city,
+        brand.state,
+        brand.country,
+        brand.certifications,
+      ].filter(Boolean).join(" ").toLocaleLowerCase();
+      const brandLocation = formatMarketplaceLocation(brand.city, brand.state, brand.country);
+      const hasMatchingOrder = !moq && !deliveryMonth
+        || brand.orderIds.some((id) => {
+          const order = ordersById.get(id);
+          return order
+            ? marketplaceRecordMatchesFilters(order, { productCategory: "", moq, deliveryMonth })
+            : false;
+        });
+      return (!query || searchText.includes(query))
+        && (!location || brandLocation === location)
+        && (!certificationQuery || (brand.certifications ?? "").toLocaleLowerCase().includes(certificationQuery))
+        && hasMatchingOrder;
+    });
+
+    return filtered.sort((a, b) => {
+      if (sort === "name") return a.displayName.localeCompare(b.displayName);
+      return b.orderCount - a.orderCount || a.displayName.localeCompare(b.displayName);
+    });
+  }, [brandProfiles, certification, deliveryMonth, location, moq, ordersById, search, sort]);
 
   const shortlistIds = shortlist.map((item) => item.id);
 
   const updateMode = useCallback((nextMode: MarketplaceMode) => {
     setMode(nextMode);
-    if (nextMode !== "order") setSelectedBrand(null);
+    setSort("recommended");
+    setProductCategory("");
     const url = new URL(window.location.href);
     url.searchParams.set("mode", nextMode);
     url.searchParams.delete("resumeInquiry");
@@ -141,8 +211,16 @@ export default function PublicMarketplace({
   useEffect(() => {
     const syncMode = () => {
       const value = new URLSearchParams(window.location.search).get("mode");
-      if (value === "factory" || value === "order" || value === "brands") setMode(value);
+      const nextMode: MarketplaceMode = value === "order" ? "order" : "factory";
+      setMode(nextMode);
+      setSort("recommended");
+      if (value && value !== nextMode) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("mode", nextMode);
+        window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+      }
     };
+    syncMode();
     window.addEventListener("popstate", syncMode);
     return () => window.removeEventListener("popstate", syncMode);
   }, []);
@@ -151,8 +229,10 @@ export default function PublicMarketplace({
     setSearch("");
     setLocation("");
     setCertification("");
+    setProductCategory("");
+    setMoq("");
+    setDeliveryMonth("");
     setSort("recommended");
-    setSelectedBrand(null);
   }, []);
 
   const toggleShortlist = useCallback((item: PublicMarketplaceRecord) => {
@@ -186,16 +266,11 @@ export default function PublicMarketplace({
     }
   }, []);
 
-  const openBrandOrders = useCallback((brand: BrandSpotlight) => {
-    setSelectedBrand(brand);
-    updateMode("order");
-  }, [updateMode]);
-
   const counts: Record<MarketplaceMode, number> = {
     factory: factoryRecords.length,
-    order: orderRecords.length,
-    brands: brands.length,
+    order: brandProfiles.length,
   };
+  const resultCount = mode === "factory" ? filteredItems.length : filteredBrands.length;
 
   return (
     <div className={`${styles.themeScope} ${styles.pageRoot} marketplace-root`} data-marketplace-theme="atelier-gold">
@@ -205,42 +280,72 @@ export default function PublicMarketplace({
         shortlistCount={shortlist.length}
         authenticated={authenticated}
         workspaceId={workspaceId}
+        search={search}
+        onSearchChange={setSearch}
         onModeChange={updateMode}
         onOpenShortlist={() => setShortlistOpen(true)}
       />
-      <main className="marketplace-main mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-        <HeroDiscoveryHeader
-          mode={mode}
-          resultCount={filteredItems.length}
-          search={search}
+      <main className="marketplace-main mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        <MarketplaceFilterBar
           location={location}
           certification={certification}
-          sort={sort}
+          productCategory={productCategory}
+          moq={moq}
+          deliveryMonth={deliveryMonth}
           locations={locations}
-          onSearchChange={setSearch}
+          certifications={certifications}
+          productCategories={productCategories}
+          deliveryMonths={deliveryMonths}
+          showProductCategory={mode === "factory"}
           onLocationChange={setLocation}
           onCertificationChange={setCertification}
-          onSortChange={setSort}
+          onProductCategoryChange={setProductCategory}
+          onMoqChange={setMoq}
+          onDeliveryMonthChange={setDeliveryMonth}
           onReset={resetFilters}
         />
-
-        {mode === "brands" ? (
-          <BrandsSpotlightStrip brands={brands} onViewOrders={openBrandOrders} />
-        ) : null}
-        {mode === "order" && selectedBrand ? (
-          <div className="marketplace-notice flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
-            <p className="text-sm">Showing open orders from <strong>{selectedBrand.displayName}</strong></p>
-            <Button type="button" variant="secondary" size="sm" className="marketplace-button marketplace-button--secondary" onClick={() => setSelectedBrand(null)}>Clear brand filter</Button>
-          </div>
-        ) : null}
-
-        <MarketplaceCardGrid
-          items={filteredItems}
-          mode={mode}
-          shortlistIds={shortlistIds}
-          onToggleShortlist={toggleShortlist}
-          onReset={resetFilters}
-        />
+        <div className="marketplace-results-layout">
+          <section className="marketplace-results-content" aria-label="Marketplace results">
+            <div className="marketplace-results-toolbar">
+              <div className="marketplace-results-meta">
+                <span className="marketplace-result-count">
+                  {resultCount} {resultCount === 1 ? "result" : "results"}
+                </span>
+                <div className="marketplace-sort-control">
+                  <span className="marketplace-sort-label marketplace-muted text-xs font-medium">Sort by</span>
+                  <MarketplaceDropdown
+                    label="Sort results"
+                    value={sort}
+                    onChange={setSort}
+                    className="marketplace-sort-dropdown"
+                    options={mode === "factory"
+                      ? [
+                        { value: "recommended", label: "Recommended" },
+                        { value: "capacity", label: "Highest available capacity" },
+                        { value: "moq", label: "Lowest MOQ" },
+                        { value: "newest", label: "Newest" },
+                      ]
+                      : [
+                        { value: "recommended", label: "Most active" },
+                        { value: "name", label: "Brand name" },
+                      ]}
+                  />
+                </div>
+              </div>
+            </div>
+            {mode === "factory" ? (
+              <MarketplaceCardGrid
+                items={filteredItems}
+                mode="factory"
+                shortlistIds={shortlistIds}
+                onToggleShortlist={toggleShortlist}
+                onReset={resetFilters}
+              />
+            ) : (
+              <BrandsSpotlightStrip brands={filteredBrands} />
+            )}
+          </section>
+        </div>
         {toast ? (
           <div role="status" className="marketplace-toast fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-3 text-sm">
             <span>{toast}</span>

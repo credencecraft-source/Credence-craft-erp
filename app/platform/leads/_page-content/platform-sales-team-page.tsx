@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import { listPlatformSalesManagers } from "@/lib/services/platform/platform-sales-manager-service";
 import PlatformSalesTeamWorkspace from "./platform-sales-team-workspace";
 
@@ -11,7 +12,7 @@ export default async function PlatformSalesTeamPage() {
     && admin.team_role !== "CMO"
     && !(admin.role === "ADMIN" && admin.team_role === null)
   ) {
-    redirect("/platform/leads");
+    redirect(getPlatformFallbackRoute(admin));
   }
 
   const managers = await listPlatformSalesManagers();

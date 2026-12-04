@@ -12,10 +12,12 @@ import {
 export default function MarketplaceFactoryCatalogDeleteForm({
   workspaceId,
   marketplaceAccountId,
+  moduleKey,
   itemId,
 }: {
   workspaceId: string;
   marketplaceAccountId: string;
+  moduleKey: string;
   itemId: string;
 }) {
   const action = deleteMarketplaceFactoryCatalogItemAction.bind(null, workspaceId);
@@ -30,6 +32,7 @@ export default function MarketplaceFactoryCatalogDeleteForm({
         <p role="alert" className="text-sm text-[var(--erp-danger)]">{state.error}</p>
       ) : null}
       <input type="hidden" name="marketplaceAccountId" value={marketplaceAccountId} />
+      <input type="hidden" name="moduleKey" value={moduleKey} />
       <input type="hidden" name="itemId" value={itemId} />
       <Checkbox
         name="confirm"

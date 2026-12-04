@@ -26,6 +26,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavigationItem[]; directItem?:
       { label: "Sales team", href: "/platform/leads/sales-team" },
       { label: "Organisations", href: "/platform/organisations" },
       { label: "Subscriptions", href: "/platform/subscriptions" },
+      { label: "Workspace Users", href: "/platform/workspace-users" },
       { label: "Campaigns", href: "/platform/campaigns" },
     ],
   },
@@ -88,6 +89,7 @@ export default function PlatformRootLayoutClient({
   canAccessLeads,
   canManageSalesTeam,
   canAccessWorkspace,
+  canAccessWorkspaceUsers,
   canAccessSupport,
   canAccessLegacyManagement,
   canAccessOrganizations,
@@ -103,6 +105,7 @@ export default function PlatformRootLayoutClient({
   canAccessLeads: boolean;
   canManageSalesTeam: boolean;
   canAccessWorkspace: boolean;
+  canAccessWorkspaceUsers: boolean;
   canAccessSupport: boolean;
   canAccessLegacyManagement: boolean;
   canAccessOrganizations: boolean;
@@ -252,8 +255,8 @@ export default function PlatformRootLayoutClient({
             .filter((item) => item.href !== "/platform/campaigns" || canAccessCampaigns)
             .filter((item) => item.href !== "/platform/leads/sales-team" || canManageSalesTeam)
             .filter((item) => item.href !== "/platform/whatsapp" || canAccessConfiguration)
-            .filter((item) => item.href !== "/platform/subscriptions" || canAccessConfiguration)
-            .filter((item) => item.href !== "/platform/workspace-users" || canAccessWorkspace)
+            .filter((item) => item.href !== "/platform/subscriptions" || canAccessLeadsAndSubscriptions)
+            .filter((item) => item.href !== "/platform/workspace-users" || canAccessWorkspace || canAccessWorkspaceUsers)
             .filter((item) => item.href !== "/platform/plan/workspace" || !isSuperAdminView)
             .filter((item) => !isSuperAdminView || section.title !== "Settings" || item.href === "/platform/settings/access");
           const isCurrentSection = items.some(isItemCurrent);

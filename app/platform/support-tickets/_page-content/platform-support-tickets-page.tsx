@@ -1,6 +1,6 @@
 import PlatformSupportTicketsWorkspace from "./platform-support-tickets-workspace";
 
-import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { requirePlatformPageNavigationPermission } from "@/lib/auth/platform-session-manager";
 import {
   getSupportTicket,
   listSupportTicketOrganizations,
@@ -12,7 +12,7 @@ export default async function PlatformSupportTicketsPage({
 }: {
   searchParams?: Promise<{ ticketId?: string }>;
 }) {
-  await requirePlatformSessionAdmin();
+  await requirePlatformPageNavigationPermission("canAccessSupport");
   const query = (await searchParams) ?? {};
   const [ticketRows, organizations, selected] = await Promise.all([
     listSupportTickets(),

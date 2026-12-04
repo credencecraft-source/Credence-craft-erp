@@ -1,4 +1,4 @@
-export type MarketplaceMode = "factory" | "order" | "brands";
+export type MarketplaceMode = "factory" | "order";
 export type InquiryTargetType = "LISTING" | "REQUIREMENT";
 
 export type PublicMarketplaceAccount = {
@@ -33,6 +33,7 @@ export type PublicMarketplaceRecord = {
   createdAt: string;
   targetDate?: string | null;
   factoryListings?: PublicFactoryListing[];
+  factoryProductCategories?: string[];
   account: PublicMarketplaceAccount;
 };
 
@@ -52,6 +53,27 @@ export type PublicMarketplaceAccountOption = {
   marketplaceAccountId: string;
   displayName: string;
 };
+
+export function createMarketplaceFactorySlug(displayName: string, id: string) {
+  const nameSlug = displayName
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+
+  return `${nameSlug || "factory"}--${id}`;
+}
+
+export function getMarketplaceFactoryIdFromSlug(slug: string) {
+  const separator = slug.lastIndexOf("--");
+  if (separator <= 0) return null;
+
+  const id = slug.slice(separator + 2);
+  return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : null;
+}
 
 export function formatMarketplaceCategory(value: string) {
   return value

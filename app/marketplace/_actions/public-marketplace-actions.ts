@@ -3,13 +3,33 @@
 import { getSessionUser } from "@/lib/auth/session-manager";
 import {
   createMarketplaceInquiry,
+  listMarketplaceWriteAccounts,
   MarketplaceError,
 } from "@/lib/services/marketplace/marketplace-service";
+import type { PublicMarketplaceAccountOption } from "../_components/marketplace-types";
 
 export type PublicInquiryActionState = {
   error?: string;
   success?: string;
 };
+
+export type PublicInquiryAccountsActionState = {
+  accounts?: PublicMarketplaceAccountOption[];
+  error?: string;
+};
+
+export async function loadPublicMarketplaceInquiryAccountsAction(): Promise<PublicInquiryAccountsActionState> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Your session has expired. Sign in again to continue." };
+
+  const accounts = await listMarketplaceWriteAccounts(user.id);
+  return {
+    accounts: accounts.map((account) => ({
+      marketplaceAccountId: account.marketplaceAccountId,
+      displayName: account.displayName,
+    })),
+  };
+}
 
 function formText(formData: FormData, key: string) {
   const value = formData.get(key);

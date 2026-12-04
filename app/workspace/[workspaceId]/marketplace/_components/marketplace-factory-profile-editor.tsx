@@ -41,6 +41,7 @@ export default function MarketplaceFactoryProfileEditor({
   workspaceId,
   organizationId,
   marketplaceAccountId,
+  moduleKey,
   profile,
   section,
   capacityEntries,
@@ -48,6 +49,7 @@ export default function MarketplaceFactoryProfileEditor({
   workspaceId: string;
   organizationId?: string;
   marketplaceAccountId: string;
+  moduleKey: string;
   profile: MarketplaceAccountProfileView | null;
   section: ProfileSection;
   capacityEntries: MarketplaceFactoryCapacityEntryView[];
@@ -57,6 +59,7 @@ export default function MarketplaceFactoryProfileEditor({
       <CapacityCalendar
         workspaceId={workspaceId}
         marketplaceAccountId={marketplaceAccountId}
+        moduleKey={moduleKey}
         entries={capacityEntries}
       />
     );
@@ -223,10 +226,12 @@ function ProfileSectionForm({
 function CapacityCalendar({
   workspaceId,
   marketplaceAccountId,
+  moduleKey,
   entries,
 }: {
   workspaceId: string;
   marketplaceAccountId: string;
+  moduleKey: string;
   entries: MarketplaceFactoryCapacityEntryView[];
 }) {
   const initialYear = new Date().getFullYear();
@@ -255,6 +260,7 @@ function CapacityCalendar({
               key={month}
               workspaceId={workspaceId}
               marketplaceAccountId={marketplaceAccountId}
+              moduleKey={moduleKey}
               month={month}
               monthLabel={monthName}
               entry={entryByMonth.get(month) ?? null}
@@ -269,12 +275,14 @@ function CapacityCalendar({
 function CapacityMonthCard({
   workspaceId,
   marketplaceAccountId,
+  moduleKey,
   month,
   monthLabel,
   entry,
 }: {
   workspaceId: string;
   marketplaceAccountId: string;
+  moduleKey: string;
   month: string;
   monthLabel: string;
   entry: MarketplaceFactoryCapacityEntryView | null;
@@ -303,6 +311,7 @@ function CapacityMonthCard({
       <h4 className="text-sm font-semibold">{monthLabel}</h4>
       <form action={formAction} className="space-y-3">
       <input type="hidden" name="marketplaceAccountId" value={marketplaceAccountId} />
+      <input type="hidden" name="moduleKey" value={moduleKey} />
       {entry ? <input type="hidden" name="entryId" value={entry.id} /> : null}
       <input type="hidden" name="capacityMonth" value={month} />
       <input type="hidden" name="unit" value={unit} />

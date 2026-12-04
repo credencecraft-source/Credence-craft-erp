@@ -1,5 +1,8 @@
 import { Prisma } from "@prisma/client";
-import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import {
+  requirePlatformConfigurationAccess,
+  requirePlatformSessionAdmin,
+} from "@/lib/auth/platform-session-manager";
 import { prisma } from "@/lib/database/prisma-client";
 
 export const PRICING_MODES = ["MODULE_BASED", "USER_BASED"] as const;
@@ -45,7 +48,7 @@ export async function updatePlatformPricingSettings(input:
   | { mode: PricingMode; isActive: boolean }
   | { userMonthlyPrice: string },
 ) {
-  const admin = await requirePlatformSessionAdmin();
+  const admin = await requirePlatformConfigurationAccess();
   const pricingSettings = await prisma.$transaction(async (transaction) => {
     const current = await getPlatformPricingSettings(transaction);
     let data: Prisma.PlatformPricingSettingsUpdateInput;

@@ -133,6 +133,7 @@ export default function Msg91MobileOtpWidget({
   const [widgetReady, setWidgetReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [initializationAttempt, setInitializationAttempt] = useState(0);
   const captchaRenderId = `msg91-captcha-${useId().replace(/:/g, "")}`;
   const countryCodeListId = `mobile-country-codes-${useId().replace(/:/g, "")}`;
   const onVerifiedRef = useRef(onVerified);
@@ -145,6 +146,7 @@ export default function Msg91MobileOtpWidget({
     let active = true;
 
     async function initializeWidget() {
+      setWidgetReady(false);
       try {
         const response = await fetch("/api/auth/mobile-otp/widget-config", {
           cache: "no-store",
@@ -189,7 +191,7 @@ export default function Msg91MobileOtpWidget({
     return () => {
       active = false;
     };
-  }, [captchaRenderId]);
+  }, [captchaRenderId, initializationAttempt]);
 
   async function sendOtp() {
     const dialCode = normalizeMobileNumber(countryCode);
@@ -411,7 +413,7 @@ export default function Msg91MobileOtpWidget({
               setMessage("");
             }}
             disabled={busy}
-            className="h-auto min-h-0 px-0 py-0 text-xs font-semibold text-[#587066] underline underline-offset-2 hover:bg-transparent disabled:opacity-50"
+            className="h-auto min-h-0 px-0 py-0 text-xs font-semibold text-[var(--erp-brand-hover)] underline underline-offset-2 hover:bg-transparent disabled:opacity-50"
           >
             Change mobile number
           </Button>
@@ -451,13 +453,30 @@ export default function Msg91MobileOtpWidget({
         </div>
       )}
       <div id={captchaRenderId} />
-      {message && (
-        <p
-          className="rounded-xl bg-[#f3f6f1] p-3 text-[12px] leading-5 text-[#587066]"
-          role="status"
-        >
-          {message}
+      {!widgetReady && !message ? (
+        <p className="text-sm text-[var(--erp-muted)]" role="status">
+          Preparing secure mobile verification...
         </p>
+      ) : null}
+      {message && (
+        <div
+          className="space-y-2 rounded-xl bg-[var(--erp-brand-soft)] p-3 text-[12px] leading-5 text-[var(--erp-text)]"
+          role={widgetReady ? "status" : "alert"}
+        >
+          <p>{message}</p>
+          {!widgetReady ? (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setMessage("");
+                setInitializationAttempt((attempt) => attempt + 1);
+              }}
+              className="min-h-0 px-0 py-0 text-xs font-semibold underline underline-offset-2"
+            >
+              Retry setup
+            </Button>
+          ) : null}
+        </div>
       )}
     </div>
   );

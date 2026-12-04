@@ -3,7 +3,11 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { prisma } from "@/lib/database/prisma-client";
-import { getPlatformNavigationAccess } from "@/lib/auth/platform-navigation-access";
+import {
+  getPlatformFallbackRoute,
+  hasPlatformNavigationPermission,
+  type PlatformNavigationPermission,
+} from "@/lib/auth/platform-navigation-access";
 import {
   createPlatformSessionToken,
   PLATFORM_SESSION_COOKIE_NAME,
@@ -163,11 +167,29 @@ export async function requirePlatformConfigurationAccess(): Promise<PlatformSess
   return admin;
 }
 
-export async function requirePlatformNavigationPermission(
-  permission: keyof ReturnType<typeof getPlatformNavigationAccess>,
+export async function requirePlatformConfigurationPageAccess(): Promise<PlatformSessionAdmin> {
+  const admin = await requirePlatformSessionAdmin();
+  if (admin.team_role) {
+    redirect(getPlatformFallbackRoute(admin));
+  }
+  return admin;
+}
+
+export async function requirePlatformPageNavigationPermission(
+  permission: PlatformNavigationPermission,
 ): Promise<PlatformSessionAdmin> {
   const admin = await requirePlatformSessionAdmin();
-  if (admin.actualRole !== "SUPER_ADMIN" && !getPlatformNavigationAccess(admin.team_role)[permission]) {
+  if (!hasPlatformNavigationPermission(admin, permission)) {
+    redirect(getPlatformFallbackRoute(admin));
+  }
+  return admin;
+}
+
+export async function requirePlatformNavigationPermission(
+  permission: PlatformNavigationPermission,
+): Promise<PlatformSessionAdmin> {
+  const admin = await requirePlatformSessionAdmin();
+  if (!hasPlatformNavigationPermission(admin, permission)) {
     throw new Error("You do not have access to this platform module.");
   }
   return admin;

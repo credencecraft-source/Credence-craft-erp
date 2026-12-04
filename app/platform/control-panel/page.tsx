@@ -7,6 +7,7 @@ import {
   setPlatformViewMode,
   type PlatformViewMode,
 } from "@/lib/auth/platform-session-manager";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import Button from "@/components/ui/Button";
 import Page from "@/components/ui/Page";
 import Section from "@/components/ui/Section";
@@ -55,7 +56,14 @@ export default async function PlatformControlPanelPage() {
       await setPlatformViewMode(selectedView);
     }
 
-    redirect("/platform/organisations");
+    const teamRole = selectedView === "CMO" || selectedView === "CTO" || selectedView === "SALES_MANAGER"
+      ? selectedView
+      : null;
+    redirect(getPlatformFallbackRoute({
+      actualRole: admin.actualRole,
+      role: selectedView === "SUPER_ADMIN" ? "SUPER_ADMIN" : "ADMIN",
+      team_role: teamRole,
+    }));
   }
 
   return (
