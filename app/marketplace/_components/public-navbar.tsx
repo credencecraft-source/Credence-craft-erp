@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Bookmark, Building2, ClipboardList, Tags } from "lucide-react";
+import { useState } from "react";
+import { Bookmark, Building2, ClipboardList, Search, X } from "lucide-react";
 
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
 import type { MarketplaceMode } from "./marketplace-types";
 
 const modes: Array<{
@@ -13,7 +15,6 @@ const modes: Array<{
 }> = [
   { value: "factory", label: "Factories", icon: Building2 },
   { value: "order", label: "Orders", icon: ClipboardList },
-  { value: "brands", label: "Brands", icon: Tags },
 ];
 
 export default function PublicNavbar({
@@ -22,6 +23,8 @@ export default function PublicNavbar({
   shortlistCount,
   authenticated,
   workspaceId,
+  search,
+  onSearchChange,
   onModeChange,
   onOpenShortlist,
 }: {
@@ -30,9 +33,18 @@ export default function PublicNavbar({
   shortlistCount: number;
   authenticated: boolean;
   workspaceId?: string;
+  search: string;
+  onSearchChange: (value: string) => void;
   onModeChange: (mode: MarketplaceMode) => void;
   onOpenShortlist: () => void;
 }) {
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const closeSearch = () => {
+    onSearchChange("");
+    setSearchOpen(false);
+  };
+
   return (
     <header className="marketplace-header sticky top-0 z-30 backdrop-blur">
       <div className="marketplace-navbar-inner mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -46,23 +58,59 @@ export default function PublicNavbar({
           </span>
         </Link>
 
-        <nav aria-label="Marketplace categories" className="marketplace-mode-switcher order-3 flex w-full gap-1 overflow-x-auto rounded-2xl p-1 sm:order-none sm:w-auto">
-          {modes.map(({ value, label, icon: Icon }) => (
+        <div className="marketplace-mode-search-group order-3 flex w-full items-center justify-center gap-2 sm:order-none sm:w-auto">
+          <nav aria-label="Marketplace categories" className="marketplace-mode-switcher flex min-w-0 gap-1 overflow-x-auto rounded-2xl p-1">
+            {modes.map(({ value, label, icon: Icon }) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-pressed={mode === value}
+                onClick={() => onModeChange(value)}
+                className={`marketplace-button marketplace-button--mode shrink-0 ${mode === value ? "marketplace-button--active" : ""}`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {label}
+                <span className="marketplace-count rounded-full px-1.5 py-0.5 text-[0.65rem]">{counts[value]}</span>
+              </Button>
+            ))}
+          </nav>
+          <div className={`marketplace-header-search ${searchOpen ? "marketplace-header-search--open" : ""}`} role="search">
             <Button
-              key={value}
               type="button"
-              size="sm"
               variant="ghost"
-              aria-pressed={mode === value}
-              onClick={() => onModeChange(value)}
-              className={`marketplace-button marketplace-button--mode shrink-0 ${mode === value ? "marketplace-button--active" : ""}`}
+              size="sm"
+              className={`marketplace-button marketplace-button--mode marketplace-header-search-trigger ${searchOpen ? "marketplace-button--active" : ""}`}
+              aria-label={searchOpen ? "Clear and close search" : "Open marketplace search"}
+              aria-expanded={searchOpen}
+              aria-controls="marketplace-header-search-input"
+              onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {label}
-              <span className="marketplace-count rounded-full px-1.5 py-0.5 text-[0.65rem]">{counts[value]}</span>
+              {searchOpen
+                ? <X className="h-4 w-4" aria-hidden="true" />
+                : <Search className="h-4 w-4" aria-hidden="true" />}
+              <span className="sr-only">{searchOpen ? "Close search" : "Search"}</span>
             </Button>
-          ))}
-        </nav>
+            {searchOpen ? (
+              <div className="marketplace-header-search-input-wrap">
+                <Input
+                  id="marketplace-header-search-input"
+                  aria-label="Search marketplace"
+                  type="search"
+                  autoFocus
+                  value={search}
+                  onChange={(event) => onSearchChange(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") closeSearch();
+                  }}
+                  placeholder="Search factories and brands..."
+                  className="marketplace-input marketplace-header-search-input"
+                />
+              </div>
+            ) : null}
+          </div>
+        </div>
 
         <div className="flex items-center gap-2">
           <Button type="button" variant="secondary" size="sm" className="marketplace-button marketplace-button--secondary" onClick={onOpenShortlist} aria-label={`Open shortlist, ${shortlistCount} items`}>

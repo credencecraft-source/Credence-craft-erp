@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { getPlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import PlatformSupportLogin from "./_page-content/platform-support-login";
 
 export default async function PlatformPage({
@@ -14,8 +15,9 @@ export default async function PlatformPage({
       ? search.returnTo
       : undefined;
 
-  if (await getPlatformSessionAdmin()) {
-    redirect(returnTo ?? "/platform/organisations");
+  const admin = await getPlatformSessionAdmin();
+  if (admin) {
+    redirect(returnTo ?? getPlatformFallbackRoute(admin));
   }
 
   return <PlatformSupportLogin returnTo={returnTo} />;

@@ -7,6 +7,7 @@ import Page from "@/components/ui/Page";
 import Section from "@/components/ui/Section";
 import Select from "@/components/ui/Select";
 import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import PlatformAccessDeleteForm from "./platform-access-delete-form";
 import {
   createPlatformAccessAccount,
@@ -21,7 +22,7 @@ export default async function PlatformAdminAccessPage({
 }) {
   const actor = await requirePlatformSessionAdmin();
   if (actor.team_role) {
-    redirect("/platform/organisations");
+    redirect(getPlatformFallbackRoute(actor));
   }
   const accounts = await listPlatformAccessAccounts();
   const query = (await searchParams) ?? {};

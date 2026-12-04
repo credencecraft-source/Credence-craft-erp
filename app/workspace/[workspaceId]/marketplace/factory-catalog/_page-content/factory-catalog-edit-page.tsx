@@ -10,6 +10,7 @@ import {
   listMarketplaceWriteAccounts,
   MarketplaceError,
 } from "@/lib/services/marketplace/marketplace-service";
+import { isMarketplaceServiceModuleKey } from "@/lib/services/marketplace/marketplace-service-module-catalog";
 import MarketplaceFactoryCatalogForm from "../../_components/marketplace-factory-catalog-form";
 
 function firstValue(value: string | string[] | undefined) {
@@ -21,15 +22,20 @@ export default async function MarketplaceFactoryCatalogEditPage({
   searchParams,
 }: {
   params: Promise<{ workspaceId: string; catalogItemId: string }>;
-  searchParams?: Promise<{ marketplaceAccountId?: string | string[]; organizationId?: string | string[] }>;
+  searchParams?: Promise<{
+    marketplaceAccountId?: string | string[];
+    organizationId?: string | string[];
+    serviceModule?: string | string[];
+  }>;
 }) {
   const { workspaceId, catalogItemId } = await params;
   const query = (await searchParams) ?? {};
   const marketplaceAccountId = firstValue(query.marketplaceAccountId);
   const organizationId = firstValue(query.organizationId);
+  const moduleKey = firstValue(query.serviceModule);
   const user = await requireSessionUser();
   if (!user.workspace_id) redirect("/");
-  if (user.workspace_id !== workspaceId || !marketplaceAccountId) notFound();
+  if (user.workspace_id !== workspaceId || !marketplaceAccountId || !isMarketplaceServiceModuleKey(moduleKey)) notFound();
 
   const marketplaceAccounts = await listMarketplaceWriteAccounts(user.id);
   const organization = marketplaceAccounts.find((entry) => entry.marketplaceAccountId === marketplaceAccountId);
@@ -37,16 +43,16 @@ export default async function MarketplaceFactoryCatalogEditPage({
 
   let item: Awaited<ReturnType<typeof getMarketplaceFactoryCatalogItem>> = null;
   try {
-    item = await getMarketplaceFactoryCatalogItem(user.id, marketplaceAccountId, catalogItemId);
+    item = await getMarketplaceFactoryCatalogItem(user.id, marketplaceAccountId, catalogItemId, moduleKey);
   } catch (error) {
     if (error instanceof MarketplaceError) notFound();
     throw error;
   }
   if (!item) notFound();
 
-  const detailPath = `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}${organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : ""}`;
+  const detailPath = `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}&serviceModule=${encodeURIComponent(moduleKey)}${organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : ""}`;
   const photoUrl = item.photo_content_type
-    ? `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}/photo?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}`
+    ? `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}/photo?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}&serviceModule=${encodeURIComponent(moduleKey)}`
     : null;
 
   return (
@@ -65,6 +71,7 @@ export default async function MarketplaceFactoryCatalogEditPage({
           workspaceId={workspaceId}
           organizationId={organizationId}
           marketplaceAccountId={marketplaceAccountId}
+          moduleKey={moduleKey}
           displayName={organization.displayName}
           mode="edit"
           item={{

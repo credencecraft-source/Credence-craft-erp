@@ -3,6 +3,7 @@ import { ArrowLeft, Bell } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import { listPlatformLeadActivity } from "@/lib/services/platform/platform-lead-service";
 
 export default async function PlatformLeadActivityPage() {
@@ -13,7 +14,7 @@ export default async function PlatformLeadActivityPage() {
     && admin.team_role !== "SALES_MANAGER"
     && !(admin.role === "ADMIN" && admin.team_role === null)
   ) {
-    redirect("/platform/organisations");
+    redirect(getPlatformFallbackRoute(admin));
   }
 
   const activity = await listPlatformLeadActivity();

@@ -13,7 +13,10 @@ import {
 } from "@/lib/auth/platform-session-manager";
 import PlatformRootLayoutClient from "./_page-content/platform-root-layout";
 import PlatformViewSelector from "./_page-content/platform-view-selector";
-import { getPlatformNavigationAccess } from "@/lib/auth/platform-navigation-access";
+import {
+  getPlatformFallbackRoute,
+  getPlatformNavigationAccess,
+} from "@/lib/auth/platform-navigation-access";
 import { getPlatformSupportAttentionCounts } from "@/lib/services/organizations/support-ticket-service";
 
 export default async function PlatformRootLayout({
@@ -34,6 +37,7 @@ export default async function PlatformRootLayout({
     redirect("/platform");
   }
 
+  const authenticatedAdmin = admin;
   const attentionCounts = await getPlatformSupportAttentionCounts();
   const roleLabel = admin.team_role === "CMO"
     ? "CMO · Sales"
@@ -53,6 +57,7 @@ export default async function PlatformRootLayout({
       canAccessLeads: true,
       canManageSalesTeam: true,
       canAccessWorkspace: true,
+      canAccessWorkspaceUsers: true,
       canAccessSupport: true,
       canAccessOrganizations: true,
       canAccessCampaigns: true,
@@ -73,7 +78,14 @@ export default async function PlatformRootLayout({
       throw new Error("Select a valid platform view.");
     }
     await setPlatformViewMode(mode);
-    redirect("/platform/organisations");
+    const teamRole = mode === "CMO" || mode === "CTO" || mode === "SALES_MANAGER"
+      ? mode
+      : null;
+    redirect(getPlatformFallbackRoute({
+      actualRole: authenticatedAdmin.actualRole,
+      role: mode === "SUPER_ADMIN" ? "SUPER_ADMIN" : "ADMIN",
+      team_role: teamRole,
+    }));
   }
 
   return (

@@ -3,11 +3,11 @@ import Section from "@/components/ui/Section";
 import { getDisplayMobileNumber } from "@/lib/phone/mobile-country-code-options";
 import { listWorkspaceUsers } from "@/lib/services/platform/workspace-user-service";
 import PlatformWorkspaceUsersReport from "./platform-workspace-users-report";
-import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { requirePlatformPageNavigationPermission } from "@/lib/auth/platform-session-manager";
 
 export default async function PlatformWorkspaceUsersPage() {
+  const admin = await requirePlatformPageNavigationPermission("canAccessWorkspaceUsers");
   const users = await listWorkspaceUsers();
-  const admin = await requirePlatformSessionAdmin();
   const canOpenUserAccount = admin.actualRole === "SUPER_ADMIN";
 
   return (

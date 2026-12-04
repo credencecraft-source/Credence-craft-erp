@@ -20,10 +20,12 @@ type OrganizationOption = {
 export default function MarketplaceListingForm({
   workspaceId,
   marketplaceAccounts,
+  moduleKey,
   mode = "factory",
 }: {
   workspaceId: string;
   marketplaceAccounts: OrganizationOption[];
+  moduleKey: string;
   mode?: "factory" | "order";
 }) {
   const action = createMarketplaceListingAction.bind(null, workspaceId);
@@ -43,6 +45,7 @@ export default function MarketplaceListingForm({
           <p role="alert" className="text-sm text-[var(--erp-danger)]">{state.error}</p>
         ) : null}
         <input type="hidden" name="marketplaceAccountId" value={marketplaceAccounts[0]?.marketplaceAccountId ?? ""} />
+        <input type="hidden" name="moduleKey" value={moduleKey} />
         <input type="hidden" name="providerType" value={providerType} />
         <input type="hidden" name="category" value={category} />
         <input type="hidden" name="mode" value={mode} />

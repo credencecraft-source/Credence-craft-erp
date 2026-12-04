@@ -6,6 +6,7 @@ import {
   MarketplaceProviderType,
   MarketplaceRequirementStatus,
   MarketplaceSalesConfirmationStatus,
+  MarketplaceServiceModuleKey,
   Prisma,
 } from "@prisma/client";
 import { Buffer } from "node:buffer";
@@ -21,6 +22,10 @@ import {
   requireOrganizationPermission,
 } from "@/lib/services/organizations/organization-service";
 import { normalizeUppercase } from "@/lib/utilities/text-case";
+import {
+  isMarketplaceServiceModuleKey,
+  MARKETPLACE_SERVICE_MODULES,
+} from "./marketplace-service-module-catalog";
 
 const LIST_LIMIT = 24;
 const OWNED_LIST_LIMIT = 50;
@@ -63,6 +68,7 @@ type MarketplaceListFilters = {
   category?: string;
   providerType?: string;
   sort?: string;
+  moduleKey?: MarketplaceServiceModuleKey;
 };
 
 function requiredText(value: unknown, label: string, maximumLength: number): string {
@@ -472,6 +478,24 @@ async function authorizeMarketplaceAccount(workspaceUserId: string, marketplaceA
   };
 }
 
+async function requireEnabledMarketplaceServiceModule(
+  tx: Prisma.TransactionClient,
+  marketplaceAccountId: string,
+  moduleKey: MarketplaceServiceModuleKey,
+) {
+  const activation = await tx.marketplaceAccountServiceModule.findFirst({
+    where: {
+      marketplace_account_id: marketplaceAccountId,
+      module_key: moduleKey,
+      is_enabled: true,
+    },
+    select: { id: true },
+  });
+  if (!activation) {
+    throw new MarketplaceError("Activate this Marketplace master module before managing its records.");
+  }
+}
+
 async function requireMarketplaceOrganizationManager(
   workspaceUserId: string,
   publicOrganizationId: string,
@@ -521,6 +545,125 @@ export async function listMarketplaceWriteAccounts(
     marketplaceAccountId: account.id,
     displayName: account.display_name,
   }));
+}
+
+export async function listMarketplaceServiceModules(
+  workspaceUserId: string,
+  marketplaceAccountIdValue: unknown,
+) {
+  const marketplaceAccountId = requiredIdentifier(
+    marketplaceAccountIdValue,
+    "Marketplace account",
+    80,
+  );
+  const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
+  const states = await withMarketplaceAccountContext(
+    prisma,
+    context.id,
+    workspaceUserId,
+    (tx) => tx.marketplaceAccountServiceModule.findMany({
+      where: { marketplace_account_id: context.id },
+      select: { module_key: true, is_enabled: true },
+    }),
+  );
+  const enabledByKey = new Map(states.map((state) => [state.module_key, state.is_enabled]));
+
+  return MARKETPLACE_SERVICE_MODULES.map((module) => ({
+    ...module,
+    isEnabled: enabledByKey.get(module.key) ?? false,
+  }));
+}
+
+export async function setMarketplaceServiceModuleEnabled(
+  workspaceUserId: string,
+  input: {
+    marketplaceAccountId: unknown;
+    moduleKey: unknown;
+    isEnabled: unknown;
+  },
+) {
+  const marketplaceAccountId = requiredIdentifier(
+    input.marketplaceAccountId,
+    "Marketplace account",
+    80,
+  );
+  if (!isMarketplaceServiceModuleKey(input.moduleKey)) {
+    throw new MarketplaceError("Choose a valid Marketplace service module.");
+  }
+  if (typeof input.isEnabled !== "boolean") {
+    throw new MarketplaceError("Choose whether the Marketplace service module is active.");
+  }
+
+  const moduleKey = input.moduleKey;
+  const isEnabled = input.isEnabled;
+  const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
+
+  return withMarketplaceAccountContext(
+    prisma,
+    context.id,
+    workspaceUserId,
+    async (tx) => {
+      const current = await tx.marketplaceAccountServiceModule.findUnique({
+        where: {
+          marketplace_account_id_module_key: {
+            marketplace_account_id: context.id,
+            module_key: moduleKey,
+          },
+        },
+        select: { id: true, is_enabled: true },
+      });
+      const previousEnabled = current?.is_enabled ?? false;
+      if (previousEnabled === isEnabled) {
+        return { moduleKey, isEnabled };
+      }
+
+      let moduleRecordId: string;
+      if (current) {
+        const updateResult = await tx.marketplaceAccountServiceModule.updateMany({
+          where: {
+            id: current.id,
+            marketplace_account_id: context.id,
+            is_enabled: previousEnabled,
+          },
+          data: { is_enabled: isEnabled },
+        });
+        if (updateResult.count === 0) {
+          return { moduleKey, isEnabled: previousEnabled };
+        }
+        moduleRecordId = current.id;
+      } else {
+        if (!isEnabled) return { moduleKey, isEnabled: false };
+        const created = await tx.marketplaceAccountServiceModule.create({
+          data: {
+            marketplace_account_id: context.id,
+            module_key: moduleKey,
+            is_enabled: true,
+          },
+          select: { id: true },
+        });
+        moduleRecordId = created.id;
+      }
+
+      await tx.marketplaceAuditEvent.create({
+        data: {
+          marketplace_account_id: context.id,
+          user_id: workspaceUserId,
+          action: isEnabled
+            ? "SERVICE_MODULE_ACTIVATED"
+            : "SERVICE_MODULE_DEACTIVATED",
+          entity_type: "MarketplaceAccountServiceModule",
+          entity_id: moduleRecordId,
+          details: {
+            moduleKey,
+            beforeEnabled: previousEnabled,
+            afterEnabled: isEnabled,
+          },
+        },
+      });
+
+      return { moduleKey, isEnabled };
+    },
+  );
 }
 
 export async function getMarketplaceAccountProfile(
@@ -1004,11 +1147,15 @@ export async function updateMarketplaceAccountProfileForOrganization(
 export async function listMarketplaceFactoryCapacityEntries(
   workspaceUserId: string,
   marketplaceAccountId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
   return withMarketplaceAccountContext(prisma, context.id, workspaceUserId, (tx) =>
     tx.marketplaceFactoryCapacityEntry.findMany({
-      where: { marketplace_account_id: context.id },
+      where: {
+        marketplace_account_id: context.id,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
+      },
       orderBy: [{ capacity_month: "asc" }, { id: "asc" }],
       take: 120,
       select: {
@@ -1035,6 +1182,7 @@ export async function saveMarketplaceFactoryCapacityEntry(
   workspaceUserId: string,
   input: {
     marketplaceAccountId: unknown;
+    moduleKey: unknown;
     entryId?: unknown;
     capacityMonth: unknown;
     totalCapacity: unknown;
@@ -1044,6 +1192,10 @@ export async function saveMarketplaceFactoryCapacityEntry(
   },
 ) {
   const accountId = requiredIdentifier(input.marketplaceAccountId, "Marketplace account", 80);
+  if (!isMarketplaceServiceModuleKey(input.moduleKey)) {
+    throw new MarketplaceError("Choose a valid Marketplace master module.");
+  }
+  const moduleKey = input.moduleKey;
   const entryId = input.entryId
     ? requiredIdentifier(input.entryId, "Capacity entry", 80)
     : null;
@@ -1061,9 +1213,10 @@ export async function saveMarketplaceFactoryCapacityEntry(
 
   try {
     return await withMarketplaceAccountContext(prisma, context.id, workspaceUserId, async (tx) => {
+      await requireEnabledMarketplaceServiceModule(tx, context.id, moduleKey);
       if (entryId) {
         const updated = await tx.marketplaceFactoryCapacityEntry.updateMany({
-          where: { id: entryId, marketplace_account_id: context.id },
+          where: { id: entryId, marketplace_account_id: context.id, module_key: moduleKey },
           data: {
             capacity_month: capacityMonth,
             total_capacity: totalCapacity,
@@ -1080,6 +1233,7 @@ export async function saveMarketplaceFactoryCapacityEntry(
         await tx.marketplaceFactoryCapacityEntry.create({
           data: {
             marketplace_account_id: context.id,
+            module_key: moduleKey,
             capacity_month: capacityMonth,
             total_capacity: totalCapacity,
             booked_capacity: bookedCapacity,
@@ -1118,19 +1272,25 @@ export async function deleteMarketplaceFactoryCapacityEntry(
   workspaceUserId: string,
   accountIdValue: unknown,
   entryIdValue: unknown,
+  moduleKeyValue: unknown,
 ) {
   const accountId = requiredIdentifier(accountIdValue, "Marketplace account", 80);
   const entryId = requiredIdentifier(entryIdValue, "Capacity entry", 80);
+  if (!isMarketplaceServiceModuleKey(moduleKeyValue)) {
+    throw new MarketplaceError("Choose a valid Marketplace master module.");
+  }
+  const moduleKey = moduleKeyValue;
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, accountId);
 
   return withMarketplaceAccountContext(prisma, context.id, workspaceUserId, async (tx) => {
+    await requireEnabledMarketplaceServiceModule(tx, context.id, moduleKey);
     const entry = await tx.marketplaceFactoryCapacityEntry.findFirst({
-      where: { id: entryId, marketplace_account_id: context.id },
+      where: { id: entryId, marketplace_account_id: context.id, module_key: moduleKey },
       select: { capacity_month: true, capacity_quantity: true, unit: true },
     });
     if (!entry) throw new MarketplaceError("This capacity entry is no longer available.");
     const deleted = await tx.marketplaceFactoryCapacityEntry.deleteMany({
-      where: { id: entryId, marketplace_account_id: context.id },
+      where: { id: entryId, marketplace_account_id: context.id, module_key: moduleKey },
     });
     if (deleted.count !== 1) throw new MarketplaceError("This capacity entry is no longer available.");
     await tx.marketplaceAuditEvent.create({
@@ -1171,6 +1331,7 @@ export async function listMarketplaceListings(
         },
         ...(category ? { category } : {}),
         ...(providerType ? { provider_type: providerType } : {}),
+        ...(filters.moduleKey ? { module_key: filters.moduleKey } : {}),
         ...(search ? {
           OR: [
             { title: { contains: search, mode: "insensitive" } },
@@ -1229,6 +1390,7 @@ export async function listMarketplaceRequirements(
           },
         },
         ...(category ? { category } : {}),
+        ...(filters.moduleKey ? { module_key: filters.moduleKey } : {}),
         ...(search ? {
           OR: [
             { title: { contains: search, mode: "insensitive" } },
@@ -1262,10 +1424,11 @@ export async function listMarketplaceRequirements(
 }
 
 export async function getPublicMarketplaceFeed() {
-  const [factories, brandListings, requirements] = await withPublicMarketplaceReadContext(
+  const { factories, brandListings, requirements, factoryProductCategories } = await withPublicMarketplaceReadContext(
     prisma,
-    (tx) => Promise.all([
-      tx.marketplaceListing.findMany({
+    async (tx) => {
+      const [factories, brandListings, requirements] = await Promise.all([
+        tx.marketplaceListing.findMany({
         where: {
           status: MarketplaceListingStatus.PUBLISHED,
           OR: [
@@ -1312,7 +1475,7 @@ export async function getPublicMarketplaceFeed() {
           },
         },
       }),
-      tx.marketplaceListing.findMany({
+        tx.marketplaceListing.findMany({
         where: {
           status: MarketplaceListingStatus.PUBLISHED,
           provider_type: MarketplaceProviderType.BRAND,
@@ -1351,7 +1514,7 @@ export async function getPublicMarketplaceFeed() {
           },
         },
       }),
-      tx.marketplaceRequirement.findMany({
+        tx.marketplaceRequirement.findMany({
         where: {
           status: MarketplaceRequirementStatus.OPEN,
           account: { is: { is_active: true, is_verified: true } },
@@ -1385,7 +1548,18 @@ export async function getPublicMarketplaceFeed() {
           },
         },
       }),
-    ]),
+      ]);
+      const factoryAccountIds = Array.from(new Set(factories.map((listing) => listing.account.id)));
+      const factoryProductCategories = factoryAccountIds.length
+        ? await tx.marketplaceFactoryCatalogItem.groupBy({
+          by: ["marketplace_account_id", "category"],
+          where: { marketplace_account_id: { in: factoryAccountIds } },
+          orderBy: [{ marketplace_account_id: "asc" }, { category: "asc" }],
+        })
+        : [];
+
+      return { factories, brandListings, requirements, factoryProductCategories };
+    },
   );
 
   type PublicFactoryFeedProfile = ReturnType<typeof publicMarketplaceListing> & {
@@ -1393,6 +1567,7 @@ export async function getPublicMarketplaceFeed() {
     category: MarketplaceCategory;
     capacityMonth: null;
     capacityQuantity: null;
+    factoryProductCategories: string[];
     factoryListings: Array<{
       id: string;
       title: string;
@@ -1406,6 +1581,12 @@ export async function getPublicMarketplaceFeed() {
     }>;
   };
   const groupedFactories = new Map<string, PublicFactoryFeedProfile>();
+  const productCategoriesByAccount = new Map<string, string[]>();
+  for (const { marketplace_account_id, category } of factoryProductCategories) {
+    const categories = productCategoriesByAccount.get(marketplace_account_id) ?? [];
+    categories.push(category);
+    productCategoriesByAccount.set(marketplace_account_id, categories);
+  }
 
   for (const listing of factories) {
     const summary = {
@@ -1439,6 +1620,7 @@ export async function getPublicMarketplaceFeed() {
       capacityMonth: null,
       capacityQuantity: null,
       price: null,
+      factoryProductCategories: productCategoriesByAccount.get(listing.account.id) ?? [],
       factoryListings: [summary],
     });
   }
@@ -1449,12 +1631,25 @@ export async function getPublicMarketplaceFeed() {
     specializations: string | null;
     orderCount: number;
     orderIds: string[];
+    city: string | null;
+    state: string | null;
+    country: string | null;
+    companyProfile: string | null;
+    certifications: string | null;
   };
   const groupedBrands = new Map<string, PublicBrandSpotlight>();
   const addBrandOrder = (
     accountId: string,
     recordId: string,
-    account: { display_name: string; specialized_in_text: string | null },
+    account: {
+      display_name: string;
+      specialized_in_text: string | null;
+      city: string | null;
+      state: string | null;
+      country: string | null;
+      company_profile: string | null;
+      certifications_text: string | null;
+    },
   ) => {
     const existing = groupedBrands.get(accountId);
     if (existing) {
@@ -1467,6 +1662,11 @@ export async function getPublicMarketplaceFeed() {
         specializations: account.specialized_in_text,
         orderCount: 1,
         orderIds: [recordId],
+        city: account.city,
+        state: account.state,
+        country: account.country,
+        companyProfile: account.company_profile,
+        certifications: account.certifications_text,
       });
     }
   };
@@ -1507,8 +1707,13 @@ export async function getPublicMarketplaceFactoryProfile(listingIdValue: string)
     if (!seedListing) return null;
 
     const now = new Date();
-    const firstMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const nextSixMonths = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 6, 1));
+    const capacityMonths = Array.from({ length: 6 }, (_, index) =>
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + index + 1, 1))
+        .toISOString()
+        .slice(0, 7),
+    );
+    const firstMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const nextSixMonths = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 7, 1));
     const [account, listings, capacityEntries, catalogItems] = await Promise.all([
       tx.marketplaceAccount.findFirst({
         where: {
@@ -1593,13 +1798,15 @@ export async function getPublicMarketplaceFactoryProfile(listingIdValue: string)
       }),
       tx.marketplaceFactoryCatalogItem.findMany({
         where: { marketplace_account_id: seedListing.marketplace_account_id },
-        orderBy: { created_at: "desc" },
+        orderBy: [{ created_at: "desc" }, { id: "desc" }],
         take: 24,
         select: {
+          id: true,
           category: true,
           subcategory: true,
           gender: true,
           style_name: true,
+          photo_content_type: true,
         },
       }),
     ]);
@@ -1628,18 +1835,38 @@ export async function getPublicMarketplaceFactoryProfile(listingIdValue: string)
         source: "LEDGER" as const,
       };
     });
-    const listingCapacity = ledger.length > 0
-      ? ledger
-      : publicListings
-        .filter((listing) => listing.capacityQuantity)
-        .map((listing) => ({
-          month: listing.capacityMonth,
-          totalCapacity: listing.capacityQuantity ?? "0",
-          bookedCapacity: "0",
-          availableCapacity: listing.capacityQuantity ?? "0",
-          unit: listing.unit ?? "Units",
-          source: "PUBLISHED_LISTING" as const,
-        }));
+    const ledgerByMonth = new Map(ledger.map((entry) => [entry.month, entry]));
+    const listingCapacityByMonth = new Map<string, {
+      month: string;
+      totalCapacity: null;
+      bookedCapacity: null;
+      availableCapacity: string;
+      unit: string | null;
+      source: "PUBLISHED_LISTING";
+    }>();
+    for (const listing of publicListings) {
+      if (!listing.capacityMonth || !listing.capacityQuantity) continue;
+      listingCapacityByMonth.set(listing.capacityMonth, {
+        month: listing.capacityMonth,
+        totalCapacity: null,
+        bookedCapacity: null,
+        availableCapacity: listing.capacityQuantity,
+        unit: listing.unit ?? "Units",
+        source: "PUBLISHED_LISTING",
+      });
+    }
+    const monthlyCapacity = capacityMonths.map((month) =>
+      ledgerByMonth.get(month)
+      ?? listingCapacityByMonth.get(month)
+      ?? {
+        month,
+        totalCapacity: null,
+        bookedCapacity: null,
+        availableCapacity: null,
+        unit: null,
+        source: "UNLISTED" as const,
+      },
+    );
 
     return {
       id: seedListing.id,
@@ -1648,13 +1875,132 @@ export async function getPublicMarketplaceFactoryProfile(listingIdValue: string)
       state: listings[0].location_state ?? account.state,
       country: listings[0].location_country ?? account.country,
       listings: publicListings,
-      capacity: listingCapacity,
+      capacity: monthlyCapacity,
       catalog: catalogItems.map((item) => ({
+        id: item.id,
         category: item.category,
         subcategory: item.subcategory,
         gender: item.gender,
         styleName: item.style_name,
+        hasPhoto: Boolean(item.photo_content_type),
       })),
+    };
+  });
+}
+
+export async function getPublicMarketplaceFactoryCatalogPage(
+  listingIdValue: string,
+  cursorValue?: string,
+) {
+  const listingId = requiredIdentifier(listingIdValue, "Factory listing", 80);
+  const cursor = cursorValue ? requiredIdentifier(cursorValue, "Factory catalog cursor", 80) : null;
+
+  return withPublicMarketplaceReadContext(prisma, async (tx) => {
+    const seedListing = await tx.marketplaceListing.findFirst({
+      where: {
+        id: listingId,
+        status: MarketplaceListingStatus.PUBLISHED,
+        OR: [
+          { provider_type: MarketplaceProviderType.FACTORY },
+          { category: MarketplaceCategory.FACTORY_CAPACITY },
+        ],
+        account: { is: { is_active: true, is_verified: true } },
+      },
+      select: {
+        id: true,
+        marketplace_account_id: true,
+        account: { select: { display_name: true } },
+      },
+    });
+    if (!seedListing) return null;
+
+    if (cursor) {
+      const cursorItem = await tx.marketplaceFactoryCatalogItem.findFirst({
+        where: {
+          id: cursor,
+          marketplace_account_id: seedListing.marketplace_account_id,
+        },
+        select: { id: true },
+      });
+      if (!cursorItem) return null;
+    }
+
+    const rows = await tx.marketplaceFactoryCatalogItem.findMany({
+      where: { marketplace_account_id: seedListing.marketplace_account_id },
+      orderBy: [{ created_at: "desc" }, { id: "desc" }],
+      take: LIST_LIMIT + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: {
+        id: true,
+        category: true,
+        subcategory: true,
+        gender: true,
+        style_name: true,
+        photo_content_type: true,
+      },
+    });
+    const hasMore = rows.length > LIST_LIMIT;
+    const items = rows.slice(0, LIST_LIMIT).map((item) => ({
+      id: item.id,
+      category: item.category,
+      subcategory: item.subcategory,
+      gender: item.gender,
+      styleName: item.style_name,
+      hasPhoto: Boolean(item.photo_content_type),
+    }));
+
+    return {
+      factoryName: seedListing.account.display_name,
+      items,
+      hasMore,
+      nextCursor: hasMore ? items[items.length - 1]?.id ?? null : null,
+    };
+  });
+}
+
+export async function getPublicMarketplaceFactoryCatalogPhoto(
+  listingIdValue: string,
+  catalogItemIdValue: string,
+) {
+  const listingId = requiredIdentifier(listingIdValue, "Factory listing", 80);
+  const catalogItemId = requiredIdentifier(catalogItemIdValue, "Factory catalog item", 80);
+
+  return withPublicMarketplaceReadContext(prisma, async (tx) => {
+    const seedListing = await tx.marketplaceListing.findFirst({
+      where: {
+        id: listingId,
+        status: MarketplaceListingStatus.PUBLISHED,
+        OR: [
+          { provider_type: MarketplaceProviderType.FACTORY },
+          { category: MarketplaceCategory.FACTORY_CAPACITY },
+        ],
+        account: { is: { is_active: true, is_verified: true } },
+      },
+      select: { marketplace_account_id: true },
+    });
+    if (!seedListing) return null;
+
+    const item = await tx.marketplaceFactoryCatalogItem.findFirst({
+      where: {
+        id: catalogItemId,
+        marketplace_account_id: seedListing.marketplace_account_id,
+      },
+      select: {
+        photo_data: true,
+        photo_content_type: true,
+      },
+    });
+    if (
+      !item?.photo_data
+      || !item.photo_content_type
+      || !["image/jpeg", "image/png", "image/gif", "image/webp"].includes(item.photo_content_type)
+    ) {
+      return null;
+    }
+
+    return {
+      bytes: item.photo_data,
+      contentType: item.photo_content_type,
     };
   });
 }
@@ -1879,12 +2225,16 @@ export async function getPublicMarketplaceBrandProfile(seedRecordIdValue: string
 export async function listOwnedMarketplaceListings(
   workspaceUserId: string,
   marketplaceAccountId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
 
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, (tx) =>
     tx.marketplaceListing.findMany({
-      where: { marketplace_account_id: context.id },
+      where: {
+        marketplace_account_id: context.id,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
+      },
       orderBy: [{ created_at: "desc" }, { id: "desc" }],
       take: OWNED_LIST_LIMIT,
       select: {
@@ -1919,12 +2269,16 @@ export async function listOwnedMarketplaceListings(
 export async function listMarketplaceFactoryCatalogItems(
   workspaceUserId: string,
   marketplaceAccountId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
 
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, (tx) =>
     tx.marketplaceFactoryCatalogItem.findMany({
-      where: { marketplace_account_id: context.id },
+      where: {
+        marketplace_account_id: context.id,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
+      },
       orderBy: [{ created_at: "desc" }, { id: "desc" }],
       take: OWNED_LIST_LIMIT,
       select: {
@@ -1944,6 +2298,7 @@ export async function getMarketplaceFactoryCatalogItem(
   workspaceUserId: string,
   marketplaceAccountId: string,
   itemId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const catalogItemId = requiredIdentifier(itemId, "Factory Catalog item", 80);
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
@@ -1953,6 +2308,7 @@ export async function getMarketplaceFactoryCatalogItem(
       where: {
         id: catalogItemId,
         marketplace_account_id: context.id,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
       },
       select: {
         id: true,
@@ -1972,6 +2328,7 @@ export async function getMarketplaceFactoryCatalogPhoto(
   workspaceUserId: string,
   marketplaceAccountId: string,
   itemId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const catalogItemId = requiredIdentifier(itemId, "Factory Catalog item", 80);
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
@@ -1986,6 +2343,7 @@ export async function getMarketplaceFactoryCatalogPhoto(
       where: {
         id: catalogItemId,
         marketplace_account_id: context.id,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
       },
       select: {
         photo_data: true,
@@ -2005,6 +2363,7 @@ export async function createMarketplaceFactoryCatalogItem(
   workspaceUserId: string,
   input: {
     marketplaceAccountId: unknown;
+    moduleKey: unknown;
     category: unknown;
     subcategory: unknown;
     gender: unknown;
@@ -2013,6 +2372,10 @@ export async function createMarketplaceFactoryCatalogItem(
   },
 ) {
   const marketplaceAccountId = requiredIdentifier(input.marketplaceAccountId, "Marketplace organization", 80);
+  if (!isMarketplaceServiceModuleKey(input.moduleKey)) {
+    throw new MarketplaceError("Choose a valid Marketplace master module.");
+  }
+  const moduleKey = input.moduleKey;
   const category = requiredText(input.category, "Category", 100);
   const subcategory = requiredText(input.subcategory, "Subcategory", 100);
   const gender = enumValue(input.gender, FACTORY_CATALOG_GENDERS, "gender");
@@ -2021,9 +2384,11 @@ export async function createMarketplaceFactoryCatalogItem(
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
 
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, async (tx) => {
+    await requireEnabledMarketplaceServiceModule(tx, context.id, moduleKey);
     const item = await tx.marketplaceFactoryCatalogItem.create({
       data: {
         marketplace_account_id: context.id,
+        module_key: moduleKey,
         created_by_user_id: workspaceUserId,
         category,
         subcategory,
@@ -2065,6 +2430,7 @@ export async function updateMarketplaceFactoryCatalogItem(
   workspaceUserId: string,
   input: {
     marketplaceAccountId: unknown;
+    moduleKey: unknown;
     itemId: unknown;
     category: unknown;
     subcategory: unknown;
@@ -2075,6 +2441,10 @@ export async function updateMarketplaceFactoryCatalogItem(
   },
 ) {
   const marketplaceAccountId = requiredIdentifier(input.marketplaceAccountId, "Marketplace organization", 80);
+  if (!isMarketplaceServiceModuleKey(input.moduleKey)) {
+    throw new MarketplaceError("Choose a valid Marketplace master module.");
+  }
+  const moduleKey = input.moduleKey;
   const itemId = requiredIdentifier(input.itemId, "Factory Catalog item", 80);
   const category = requiredText(input.category, "Category", 100);
   const subcategory = requiredText(input.subcategory, "Subcategory", 100);
@@ -2093,8 +2463,9 @@ export async function updateMarketplaceFactoryCatalogItem(
 
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, async (tx) => {
+    await requireEnabledMarketplaceServiceModule(tx, context.id, moduleKey);
     const before = await tx.marketplaceFactoryCatalogItem.findFirst({
-      where: { id: itemId, marketplace_account_id: context.id },
+      where: { id: itemId, marketplace_account_id: context.id, module_key: moduleKey },
       select: {
         id: true,
         category: true,
@@ -2120,7 +2491,7 @@ export async function updateMarketplaceFactoryCatalogItem(
     }
 
     const result = await tx.marketplaceFactoryCatalogItem.updateMany({
-      where: { id: itemId, marketplace_account_id: context.id },
+      where: { id: itemId, marketplace_account_id: context.id, module_key: moduleKey },
       data,
     });
     if (result.count !== 1) {
@@ -2155,13 +2526,19 @@ export async function deleteMarketplaceFactoryCatalogItem(
   workspaceUserId: string,
   marketplaceAccountId: string,
   itemId: string,
+  moduleKeyValue: unknown,
 ) {
   const catalogItemId = requiredIdentifier(itemId, "Factory Catalog item", 80);
+  if (!isMarketplaceServiceModuleKey(moduleKeyValue)) {
+    throw new MarketplaceError("Choose a valid Marketplace master module.");
+  }
+  const moduleKey = moduleKeyValue;
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
 
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, async (tx) => {
+    await requireEnabledMarketplaceServiceModule(tx, context.id, moduleKey);
     const item = await tx.marketplaceFactoryCatalogItem.findFirst({
-      where: { id: catalogItemId, marketplace_account_id: context.id },
+      where: { id: catalogItemId, marketplace_account_id: context.id, module_key: moduleKey },
       select: {
         id: true,
         category: true,
@@ -2173,7 +2550,7 @@ export async function deleteMarketplaceFactoryCatalogItem(
     if (!item) throw new MarketplaceError("This Factory Catalog item is not available to delete.");
 
     const result = await tx.marketplaceFactoryCatalogItem.deleteMany({
-      where: { id: catalogItemId, marketplace_account_id: context.id },
+      where: { id: catalogItemId, marketplace_account_id: context.id, module_key: moduleKey },
     });
     if (result.count !== 1) {
       throw new MarketplaceError("This Factory Catalog item is no longer available to delete.");
@@ -2200,12 +2577,16 @@ export async function deleteMarketplaceFactoryCatalogItem(
 export async function listOwnedMarketplaceRequirements(
   workspaceUserId: string,
   marketplaceAccountId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
 
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, (tx) =>
     tx.marketplaceRequirement.findMany({
-      where: { marketplace_account_id: context.id },
+      where: {
+        marketplace_account_id: context.id,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
+      },
       orderBy: [{ created_at: "desc" }, { id: "desc" }],
       take: OWNED_LIST_LIMIT,
       select: {
@@ -2234,12 +2615,14 @@ export async function listOwnedMarketplaceRequirements(
 export async function listMarketplaceInquiries(
   workspaceUserId: string,
   marketplaceAccountId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
 
   const inquiries = await withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, (tx) =>
     tx.marketplaceInquiry.findMany({
       where: {
+        ...(moduleKey ? { module_key: moduleKey } : {}),
         OR: [
           { sender_account_id: context.id },
           { recipient_account_id: context.id },
@@ -2274,11 +2657,13 @@ export async function listMarketplaceInquiries(
 export async function listPublicMarketplaceFactoryCapacityEntries(
   workspaceUserId: string,
   marketplaceAccountId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   return withMarketplaceAccessContext(prisma, workspaceUserId, (tx) =>
     tx.marketplaceFactoryCapacityEntry.findMany({
       where: {
         marketplace_account_id: marketplaceAccountId,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
         account: {
           is: {
             is_active: true,
@@ -2513,6 +2898,7 @@ export async function createMarketplaceListing(
   workspaceUserId: string,
   input: {
     marketplaceAccountId: unknown;
+    moduleKey: unknown;
     providerType: unknown;
     category: unknown;
     title: unknown;
@@ -2531,6 +2917,10 @@ export async function createMarketplaceListing(
   },
 ) {
   const marketplaceAccountId = requiredIdentifier(input.marketplaceAccountId, "Organization", 80);
+  if (!isMarketplaceServiceModuleKey(input.moduleKey)) {
+    throw new MarketplaceError("Choose a valid Marketplace master module.");
+  }
+  const moduleKey = input.moduleKey;
   const providerType = enumValue(
     input.providerType,
     Object.values(MarketplaceProviderType),
@@ -2569,9 +2959,11 @@ export async function createMarketplaceListing(
 
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, async (tx) => {
+    await requireEnabledMarketplaceServiceModule(tx, context.id, moduleKey);
     const listing = await tx.marketplaceListing.create({
       data: {
         marketplace_account_id: context.id,
+        module_key: moduleKey,
         created_by_user_id: workspaceUserId,
         provider_type: providerType,
         category,
@@ -2614,6 +3006,7 @@ export async function createMarketplaceRequirement(
   workspaceUserId: string,
   input: {
     marketplaceAccountId: unknown;
+    moduleKey: unknown;
     category: unknown;
     title: unknown;
     description: unknown;
@@ -2626,6 +3019,10 @@ export async function createMarketplaceRequirement(
   },
 ) {
   const marketplaceAccountId = requiredIdentifier(input.marketplaceAccountId, "Organization", 80);
+  if (!isMarketplaceServiceModuleKey(input.moduleKey)) {
+    throw new MarketplaceError("Choose a valid Marketplace master module.");
+  }
+  const moduleKey = input.moduleKey;
   const category = categoryValue(input.category);
   const title = requiredText(input.title, "Title", 180);
   const description = requiredText(input.description, "Description", 5000);
@@ -2656,9 +3053,11 @@ export async function createMarketplaceRequirement(
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
 
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, async (tx) => {
+    await requireEnabledMarketplaceServiceModule(tx, context.id, moduleKey);
     const requirement = await tx.marketplaceRequirement.create({
       data: {
         marketplace_account_id: context.id,
+        module_key: moduleKey,
         created_by_user_id: workspaceUserId,
         category,
         title,
@@ -2713,6 +3112,7 @@ export async function createMarketplaceInquiry(
       displayName: string;
       title: string;
       category: MarketplaceCategory;
+      moduleKey: MarketplaceServiceModuleKey | null;
     } | null;
 
     if (targetType === "LISTING") {
@@ -2725,6 +3125,7 @@ export async function createMarketplaceInquiry(
         select: {
           id: true,
           marketplace_account_id: true,
+          module_key: true,
           title: true,
           category: true,
           account: { select: { display_name: true } },
@@ -2738,6 +3139,7 @@ export async function createMarketplaceInquiry(
           displayName: listing.account.display_name,
           title: listing.title,
           category: listing.category,
+          moduleKey: listing.module_key,
         }
         : null;
     } else {
@@ -2750,6 +3152,7 @@ export async function createMarketplaceInquiry(
         select: {
           id: true,
           marketplace_account_id: true,
+          module_key: true,
           title: true,
           category: true,
           account: { select: { display_name: true } },
@@ -2763,6 +3166,7 @@ export async function createMarketplaceInquiry(
           displayName: requirement.account.display_name,
           title: requirement.title,
           category: requirement.category,
+          moduleKey: requirement.module_key,
         }
         : null;
     }
@@ -2773,11 +3177,16 @@ export async function createMarketplaceInquiry(
     if (target.marketplaceAccountId === context.id) {
       throw new MarketplaceError("You cannot send an inquiry to your own organization.");
     }
+    if (!target.moduleKey) {
+      throw new MarketplaceError("This Marketplace record has not been assigned to a service module.");
+    }
+    await requireEnabledMarketplaceServiceModule(tx, context.id, target.moduleKey);
 
     const inquiry = await tx.marketplaceInquiry.create({
       data: {
         sender_account_id: context.id,
         recipient_account_id: target.marketplaceAccountId,
+        module_key: target.moduleKey,
         created_by_user_id: workspaceUserId,
         listing_id: target.listingId,
         requirement_id: target.requirementId,
@@ -2998,10 +3407,15 @@ export async function acceptMarketplaceListing(
       select: {
         id: true,
         marketplace_account_id: true,
+        module_key: true,
         title: true,
       },
     });
     if (!listing) throw new MarketplaceError("This listing is no longer available.");
+    if (!listing.module_key) {
+      throw new MarketplaceError("This listing has not been assigned to a service module.");
+    }
+    await requireEnabledMarketplaceServiceModule(tx, context.id, listing.module_key);
     const existing = await tx.marketplaceAcceptance.findFirst({
       where: {
         listing_id: listingId,
@@ -3015,6 +3429,7 @@ export async function acceptMarketplaceListing(
     const acceptance = await tx.marketplaceAcceptance.create({
       data: {
         listing_id: listingId,
+        module_key: listing.module_key,
         customer_account_id: context.id,
         supplier_account_id: listing.marketplace_account_id,
         created_by_user_id: workspaceUserId,
@@ -3044,11 +3459,15 @@ export async function acceptMarketplaceListing(
 export async function listCustomerMarketplaceAcceptances(
   workspaceUserId: string,
   marketplaceAccountId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, (tx) =>
     tx.marketplaceAcceptance.findMany({
-      where: { customer_account_id: context.id },
+      where: {
+        customer_account_id: context.id,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
+      },
       orderBy: [{ created_at: "desc" }, { id: "desc" }],
       take: OWNED_LIST_LIMIT,
       include: {
@@ -3063,11 +3482,16 @@ export async function listCustomerMarketplaceAcceptances(
 export async function listSupplierMarketplaceAcceptances(
   workspaceUserId: string,
   marketplaceAccountId: string,
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, (tx) =>
     tx.marketplaceAcceptance.findMany({
-      where: { supplier_account_id: context.id, status: MarketplaceAcceptanceStatus.PENDING },
+      where: {
+        supplier_account_id: context.id,
+        status: MarketplaceAcceptanceStatus.PENDING,
+        ...(moduleKey ? { module_key: moduleKey } : {}),
+      },
       orderBy: [{ created_at: "desc" }, { id: "desc" }],
       take: OWNED_LIST_LIMIT,
       include: {
@@ -3118,13 +3542,19 @@ export async function issueMarketplaceSalesConfirmation(
         id: true,
         customer_account_id: true,
         supplier_account_id: true,
+        module_key: true,
       },
     });
     if (!acceptance) throw new MarketplaceError("This acceptance is not available for confirmation.");
+    if (!acceptance.module_key) {
+      throw new MarketplaceError("This acceptance has not been assigned to a service module.");
+    }
+    await requireEnabledMarketplaceServiceModule(tx, context.id, acceptance.module_key);
 
     const confirmation = await tx.marketplaceSalesConfirmation.create({
       data: {
         acceptance_id: acceptance.id,
+        module_key: acceptance.module_key,
         supplier_account_id: acceptance.supplier_account_id,
         customer_account_id: acceptance.customer_account_id,
         issued_by_user_id: workspaceUserId,
@@ -3160,13 +3590,14 @@ export async function listMarketplacePurchaseOrders(
   workspaceUserId: string,
   marketplaceAccountId: string,
   role: "CUSTOMER" | "SUPPLIER",
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, (tx) =>
     tx.marketplacePurchaseOrder.findMany({
       where: role === "CUSTOMER"
-        ? { customer_account_id: context.id }
-        : { supplier_account_id: context.id },
+        ? { customer_account_id: context.id, ...(moduleKey ? { module_key: moduleKey } : {}) }
+        : { supplier_account_id: context.id, ...(moduleKey ? { module_key: moduleKey } : {}) },
       orderBy: [{ submitted_at: "desc" }, { id: "desc" }],
       take: OWNED_LIST_LIMIT,
       include: {
@@ -3190,13 +3621,14 @@ export async function listMarketplaceSalesConfirmations(
   workspaceUserId: string,
   marketplaceAccountId: string,
   role: "CUSTOMER" | "SUPPLIER",
+  moduleKey?: MarketplaceServiceModuleKey,
 ) {
   const { context } = await authorizeMarketplaceAccount(workspaceUserId, marketplaceAccountId);
   return withTenantContext(prisma, context.id, workspaceUserId, "MARKETPLACE", null, (tx) =>
     tx.marketplaceSalesConfirmation.findMany({
       where: role === "CUSTOMER"
-        ? { customer_account_id: context.id }
-        : { supplier_account_id: context.id },
+        ? { customer_account_id: context.id, ...(moduleKey ? { module_key: moduleKey } : {}) }
+        : { supplier_account_id: context.id, ...(moduleKey ? { module_key: moduleKey } : {}) },
       orderBy: [{ issued_at: "desc" }, { id: "desc" }],
       take: OWNED_LIST_LIMIT,
       include: {
@@ -3251,9 +3683,14 @@ export async function submitMarketplacePurchaseOrder(
         id: true,
         supplier_account_id: true,
         customer_account_id: true,
+        module_key: true,
       },
     });
     if (!confirmation) throw new MarketplaceError("This sales confirmation is not available for purchase order submission.");
+    if (!confirmation.module_key) {
+      throw new MarketplaceError("This sales confirmation has not been assigned to a service module.");
+    }
+    await requireEnabledMarketplaceServiceModule(tx, context.id, confirmation.module_key);
 
     const existing = await tx.marketplacePurchaseOrder.findUnique({
       where: { confirmation_id: confirmationId },
@@ -3264,6 +3701,7 @@ export async function submitMarketplacePurchaseOrder(
     const purchaseOrder = await tx.marketplacePurchaseOrder.create({
       data: {
         confirmation_id: confirmation.id,
+        module_key: confirmation.module_key,
         customer_account_id: confirmation.customer_account_id,
         supplier_account_id: confirmation.supplier_account_id,
         submitted_by_user_id: workspaceUserId,
@@ -3324,9 +3762,14 @@ export async function submitDirectMarketplacePurchaseOrder(
         price: true,
         currency: true,
         delivery_date: true,
+        module_key: true,
       },
     });
     if (!confirmation) throw new MarketplaceError("This factory quote is not available.");
+    if (!confirmation.module_key) {
+      throw new MarketplaceError("This factory quote has not been assigned to a service module.");
+    }
+    await requireEnabledMarketplaceServiceModule(tx, context.id, confirmation.module_key);
 
     const existing = await tx.marketplacePurchaseOrder.findUnique({
       where: { confirmation_id: confirmationId },
@@ -3338,6 +3781,7 @@ export async function submitDirectMarketplacePurchaseOrder(
     const purchaseOrder = await tx.marketplacePurchaseOrder.create({
       data: {
         confirmation_id: confirmation.id,
+        module_key: confirmation.module_key,
         customer_account_id: confirmation.customer_account_id,
         supplier_account_id: confirmation.supplier_account_id,
         submitted_by_user_id: workspaceUserId,

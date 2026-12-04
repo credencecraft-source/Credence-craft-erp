@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { requirePlatformConfigurationAccess } from "@/lib/auth/platform-session-manager";
+import { requirePlatformConfigurationPageAccess } from "@/lib/auth/platform-session-manager";
 
 export default async function PlatformDatabasesLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  await requirePlatformConfigurationAccess();
+  await requirePlatformConfigurationPageAccess();
   return children;
 }

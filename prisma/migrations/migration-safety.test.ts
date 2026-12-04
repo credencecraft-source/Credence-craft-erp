@@ -8,6 +8,26 @@ function readMigration(name: string) {
 }
 
 describe("production data-preserving migration safeguards", () => {
+  it("adds account-scoped Marketplace modules without rewriting existing records", () => {
+    const sql = readMigration("20261130094500_marketplace_account_service_modules");
+
+    expect(sql).toMatch(/CREATE TYPE "MarketplaceServiceModuleKey"/i);
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS "marketplace_account_service_modules"/i);
+    expect(sql).toMatch(/UNIQUE INDEX IF NOT EXISTS/i);
+    expect(sql).toMatch(/REFERENCES "marketplace_accounts"\("id"\)\s+ON DELETE RESTRICT/i);
+    expect(sql).not.toMatch(/^\s*(?:UPDATE|DELETE|TRUNCATE|DROP)\b/im);
+  });
+
+  it("isolates Marketplace business records by module while preserving legacy capacity uniqueness", () => {
+    const sql = readMigration("20261130210000_marketplace_module_data_isolation");
+
+    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS "module_key" "MarketplaceServiceModuleKey"/i);
+    expect(sql).toMatch(/CREATE UNIQUE INDEX IF NOT EXISTS "marketplace_capacity_account_legacy_month_key"[\s\S]*WHERE "module_key" IS NULL/i);
+    expect(sql).toMatch(/CREATE UNIQUE INDEX IF NOT EXISTS "marketplace_capacity_account_module_month_key"/i);
+    expect(sql).toMatch(/DROP INDEX IF EXISTS "marketplace_factory_capacity_entries_marketplace_account_id_capacity_month_key"/i);
+    expect(sql).not.toMatch(/^\s*(?:UPDATE|DELETE|TRUNCATE|DROP TABLE|DROP COLUMN)\b/im);
+  });
+
   it("keeps Stage 1 additive and Stage 2 enforcement migrations cleanly separated", () => {
     const stage1Schema = readMigration("20261122100000_stage1_hardening_schema");
     const stage1Ledger = readMigration("20261122110000_stage1_live_reconciliation");

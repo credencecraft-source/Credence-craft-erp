@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
   Building2,
@@ -37,6 +37,10 @@ import {
   connectMarketplaceFactoryProfileAction,
   type MarketplaceActionState,
 } from "../_actions/marketplace-actions";
+import {
+  getMarketplaceFactoryLabel,
+  type MarketplaceServiceModuleDefinition,
+} from "@/lib/services/marketplace/marketplace-service-module-catalog";
 
 export type MarketplaceListingView = {
   id: string;
@@ -57,6 +61,21 @@ export type MarketplaceListingView = {
   locationState: string | null;
   locationCountry: string | null;
   status: string;
+  createdAt: string;
+  displayName: string;
+};
+
+export type MarketplaceRequirementView = {
+  id: string;
+  category: string;
+  title: string;
+  description: string;
+  requiredQuantity: string | null;
+  unit: string | null;
+  targetDate: string | null;
+  locationCity: string | null;
+  locationState: string | null;
+  locationCountry: string | null;
   createdAt: string;
   displayName: string;
 };
@@ -98,6 +117,20 @@ export type MarketplaceConfirmationView = {
   id: string;
   role: "CUSTOMER" | "SUPPLIER";
   confirmationNumber: string;
+};
+
+export type MarketplaceInquiryView = {
+  id: string;
+  targetTitle: string;
+  targetCategory: string;
+  senderAccountName: string;
+  recipientAccountName: string;
+  message: string;
+  responseMessage: string | null;
+  respondedAt: string | null;
+  status: string;
+  createdAt: string;
+  direction: "SENT" | "RECEIVED";
 };
 
 export type MarketplacePurchaseOrderView = {
@@ -170,17 +203,80 @@ function listingLocation(listing: MarketplaceListingView) {
   return [listing.locationCity, listing.locationState, listing.locationCountry].filter(Boolean).join(", ");
 }
 
+function requirementLocation(requirement: MarketplaceRequirementView) {
+  return [requirement.locationCity, requirement.locationState, requirement.locationCountry]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function formatRequirementQuantity(value: string | null, unit: string | null) {
+  if (!value) return "Not specified";
+  const quantity = Number(value);
+  return `${Number.isFinite(quantity)
+    ? quantity.toLocaleString(undefined, { maximumFractionDigits: 3 })
+    : value}${unit ? ` ${unit}` : ""}`;
+}
+
+function formatRequirementDate(value: string | null) {
+  if (!value) return "Not specified";
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+}
+
+export function MarketplaceRequirementCard({
+  requirement,
+}: {
+  requirement: MarketplaceRequirementView;
+}) {
+  const location = requirementLocation(requirement);
+
+  return (
+    <Card className="flex h-full flex-col gap-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <Badge>{requirement.category.replaceAll("_", " ")}</Badge>
+        <Badge>OPEN</Badge>
+      </div>
+      <div className="min-w-0">
+        <p className="text-[11px] uppercase tracking-[0.06em] text-[var(--erp-muted)]">Product</p>
+        <h3 className="mt-1 line-clamp-1 text-sm font-semibold">{requirement.title}</h3>
+        <p className="mt-1 line-clamp-1 text-xs text-[var(--erp-muted)]">
+          {requirement.displayName}{location ? ` · ${location}` : ""}
+        </p>
+      </div>
+      <p className="line-clamp-2 text-xs leading-5 text-[var(--erp-muted)]">{requirement.description}</p>
+      <dl className="mt-auto grid grid-cols-2 gap-2 border-t border-[var(--erp-border)] pt-3">
+        <div className="min-w-0">
+          <dt className="text-[11px] uppercase tracking-[0.06em] text-[var(--erp-muted)]">Order qty required</dt>
+          <dd className="mt-1 break-words text-sm font-semibold tabular-nums">
+            {formatRequirementQuantity(requirement.requiredQuantity, requirement.unit)}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[11px] uppercase tracking-[0.06em] text-[var(--erp-muted)]">Delivery date</dt>
+          <dd className="mt-1 break-words text-sm font-semibold">
+            {formatRequirementDate(requirement.targetDate)}
+          </dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
 export default function AdvancedMarketplaceWorkspace({
   workspaceId,
-  user,
   initialMode,
   initialTab,
+  availableServiceModules,
+  selectedServiceModuleKey,
   selectedMarketplaceAccountId,
   factoryListings,
   brandListings,
+  brandRequirements,
   ownedListings,
   factoryCatalogItems,
   confirmations,
+  inquiries,
   purchaseOrders,
   marketplaceAccounts,
   organizationId,
@@ -189,20 +285,18 @@ export default function AdvancedMarketplaceWorkspace({
   errors,
 }: {
   workspaceId: string;
-  user: {
-    fullName: string | null;
-    profileName: string | null;
-    email: string | null;
-    workspaceId: string;
-  };
   initialMode: RoleMode;
   initialTab: MarketplaceTab;
+  availableServiceModules: MarketplaceServiceModuleDefinition[];
+  selectedServiceModuleKey: MarketplaceServiceModuleDefinition["key"] | null;
   selectedMarketplaceAccountId: string;
   factoryListings: MarketplaceListingView[];
   brandListings: MarketplaceListingView[];
+  brandRequirements: MarketplaceRequirementView[];
   ownedListings: MarketplaceListingView[];
   factoryCatalogItems: MarketplaceFactoryCatalogItemView[];
   confirmations: MarketplaceConfirmationView[];
+  inquiries: MarketplaceInquiryView[];
   purchaseOrders: MarketplacePurchaseOrderView[];
   marketplaceAccounts: MarketplaceAccountView[];
   organizationId: string | null;
@@ -212,15 +306,18 @@ export default function AdvancedMarketplaceWorkspace({
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const roleMode: RoleMode = searchParams.has("mode")
+  const selectedServiceModule = availableServiceModules.find(
+    (module) => module.key === searchParams.get("serviceModule"),
+  ) ?? availableServiceModules.find((module) => module.key === selectedServiceModuleKey) ?? null;
+  const roleMode: RoleMode = selectedServiceModule?.mode ?? (searchParams.has("mode")
     ? searchParams.get("mode") === "order" ? "order" : "factory"
-    : initialMode;
+    : initialMode);
   const activeTab = searchParams.has("tab")
     ? tabFromQuery(searchParams.get("tab"))
     : initialTab;
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const [accountOpen, setAccountOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [location, setLocation] = useState("");
@@ -239,9 +336,12 @@ export default function AdvancedMarketplaceWorkspace({
     confirmation.role === (roleMode === "factory" ? "SUPPLIER" : "CUSTOMER"));
 
   const locations = useMemo(
-    () => Array.from(new Set(roleListings.map(listingLocation).filter(Boolean)))
+    () => Array.from(new Set([
+      ...roleListings.map(listingLocation),
+      ...(roleMode === "order" ? brandRequirements.map(requirementLocation) : []),
+    ].filter(Boolean)))
       .sort((left, right) => left.localeCompare(right)),
-    [roleListings],
+    [brandRequirements, roleListings, roleMode],
   );
 
   const filteredListings = useMemo(() => {
@@ -276,21 +376,59 @@ export default function AdvancedMarketplaceWorkspace({
     });
   }, [category, certification, location, roleListings, roleMode, search, sort]);
 
+  const filteredRequirements = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const results = brandRequirements.filter((requirement) => {
+      const locationText = requirementLocation(requirement);
+      const haystack = [
+        requirement.title,
+        requirement.description,
+        requirement.displayName,
+        requirement.locationCity,
+        requirement.locationState,
+        requirement.locationCountry,
+      ].filter(Boolean).join(" ").toLowerCase();
+      return (!query || haystack.includes(query))
+        && (!category || requirement.category === category)
+        && (!location || locationText === location);
+    });
+
+    return [...results].sort((left, right) => {
+      if (sort === "minimum-order") {
+        return Number(left.requiredQuantity ?? 0) - Number(right.requiredQuantity ?? 0);
+      }
+      if (sort === "latest") return right.createdAt.localeCompare(left.createdAt);
+      return 0;
+    });
+  }, [brandRequirements, category, location, search, sort]);
+
   const factoryDirectoryListings = useMemo(
     () => uniqueFactoryDirectoryListings(filteredListings),
     [filteredListings],
   );
+  const hasRequirementLoadError = errors.some((error) => error.section === "Brand requirements");
 
   const comparedListings = factoryListings.filter((listing) => compareIds.includes(listing.id));
+  const moduleQuery = selectedServiceModule
+    ? `&serviceModule=${encodeURIComponent(selectedServiceModule.key)}`
+    : "";
   const createActionHref = roleMode === "order"
-    ? `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/create${activeMarketplaceAccount ? `?marketplaceAccountId=${encodeURIComponent(activeMarketplaceAccount.marketplaceAccountId)}` : ""}`
-    : `/workspace/${encodeURIComponent(workspaceId)}/marketplace/listings/create?mode=${roleMode}${activeMarketplaceAccount ? `&marketplaceAccountId=${encodeURIComponent(activeMarketplaceAccount.marketplaceAccountId)}` : ""}`;
+    ? `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/create?mode=${roleMode}${activeMarketplaceAccount ? `&marketplaceAccountId=${encodeURIComponent(activeMarketplaceAccount.marketplaceAccountId)}` : ""}${moduleQuery}`
+    : `/workspace/${encodeURIComponent(workspaceId)}/marketplace/listings/create?mode=${roleMode}${activeMarketplaceAccount ? `&marketplaceAccountId=${encodeURIComponent(activeMarketplaceAccount.marketplaceAccountId)}` : ""}${moduleQuery}`;
   const createActionLabel = roleMode === "order" ? "Add catalog item" : "Create Listing";
+  const accountQuery = searchParams.toString();
+  const accountHref = `/workspace/${encodeURIComponent(workspaceId)}/marketplace/account${accountQuery ? `?${accountQuery}` : ""}`;
 
-  const updateQuery = (updates: { mode?: RoleMode; tab?: MarketplaceTab; notice?: string | null }) => {
+  const updateQuery = (updates: {
+    mode?: RoleMode;
+    tab?: MarketplaceTab;
+    serviceModule?: MarketplaceServiceModuleDefinition["key"];
+    notice?: string | null;
+  }) => {
     const query = new URLSearchParams(searchParams.toString());
     if (updates.mode) query.set("mode", updates.mode);
     if (updates.tab) query.set("tab", queryValueForTab(updates.tab));
+    if (updates.serviceModule) query.set("serviceModule", updates.serviceModule);
     if (activeMarketplaceAccount) query.set("marketplaceAccountId", activeMarketplaceAccount.marketplaceAccountId);
     if (updates.notice === null) query.delete("notice");
     else if (updates.notice) query.set("notice", updates.notice);
@@ -302,12 +440,19 @@ export default function AdvancedMarketplaceWorkspace({
     updateQuery({ tab, notice: null });
   };
 
-  const switchRole = (mode: RoleMode) => {
+  const switchServiceModule = (moduleKey: string) => {
+    const selectedModule = availableServiceModules.find((item) => item.key === moduleKey);
+    if (!selectedModule) return;
     setSearch("");
     setCategory("");
     setLocation("");
     setCertification("");
-    updateQuery({ mode, tab: "dashboard", notice: null });
+    updateQuery({
+      mode: selectedModule.mode,
+      serviceModule: selectedModule.key,
+      tab: "dashboard",
+      notice: null,
+    });
   };
 
   const toggleCompare = (listingId: string) => {
@@ -320,14 +465,48 @@ export default function AdvancedMarketplaceWorkspace({
 
   const notice = searchParams.get("notice") ?? "";
   const noticeMessage = NOTICE_MESSAGES[notice] ?? (notice ? notice.replaceAll("-", " ") : "");
-  const displayName = user.fullName || user.profileName || user.email || "Marketplace account";
+  const moduleNavigation = {
+    BULK_ORDERS: {
+      discover: "Brand Orders",
+      styles: "Factory Catalog",
+      orders: "Inquiries",
+      profile: `${getMarketplaceFactoryLabel("BULK_ORDERS") ?? "Factory"} Profile`,
+    },
+    SAMPLE_ORDERS: {
+      discover: "Sample Orders",
+      styles: "Sample Catalog",
+      orders: "Inquiries",
+      profile: `${getMarketplaceFactoryLabel("SAMPLE_ORDERS") ?? "Factory"} Profile`,
+    },
+    BULK_FACTORY: {
+      discover: "Find Bulk Factories",
+      styles: "My Orders",
+      orders: "Quotations",
+      profile: "Brand Profile",
+    },
+    SAMPLE_FACTORY: {
+      discover: "Find Sample Factories",
+      styles: "Sample Requirements",
+      orders: "Quotations",
+      profile: "Brand Profile",
+    },
+    CAD_PATTERN: {
+      discover: "CAD & Pattern Services",
+      styles: "My CAD Requests",
+      orders: "Quotations",
+      profile: "Brand Profile",
+    },
+  } as const;
+  const moduleNav = selectedServiceModule
+    ? moduleNavigation[selectedServiceModule.key]
+    : null;
   const navItems: Array<{ value: MarketplaceTab; label: string; icon: ComponentType<{ className?: string }> }> = [
-    { value: "dashboard", label: "Dashboard", icon: Gauge },
-    { value: "discover", label: roleMode === "factory" ? "Factories" : "Discover", icon: PanelsTopLeft },
-    { value: "styles", label: roleMode === "order" ? "Factory Catalog" : "My Styles", icon: PackageCheck },
-    { value: "orders", label: "Quotation", icon: ShoppingBag },
-    { value: "po", label: "PO", icon: ClipboardList },
-    { value: "profile", label: roleMode === "order" ? "My Factory" : "Profile", icon: UserRound },
+    { value: "dashboard", label: moduleNav ? `${selectedServiceModule?.name} Dashboard` : "Dashboard", icon: Gauge },
+    { value: "discover", label: moduleNav?.discover ?? (roleMode === "factory" ? "Factories" : "Discover"), icon: PanelsTopLeft },
+    { value: "styles", label: moduleNav?.styles ?? (roleMode === "order" ? "Factory Catalog" : "My Styles"), icon: PackageCheck },
+    { value: "orders", label: moduleNav?.orders ?? "Quotation", icon: ShoppingBag },
+    { value: "po", label: "Purchase Orders", icon: ClipboardList },
+    { value: "profile", label: moduleNav?.profile ?? (roleMode === "order" ? "My Factory" : "Profile"), icon: UserRound },
   ];
 
   return (
@@ -356,7 +535,9 @@ export default function AdvancedMarketplaceWorkspace({
               </div>
               <div className={`${sidebarCollapsed && !sidebarOpen ? "hidden" : "min-w-0"}`}>
                 <p className="truncate text-sm font-semibold">CredenceCraft</p>
-                <p className="text-[11px] uppercase tracking-[0.08em] text-[var(--erp-muted)]">Marketplace</p>
+                <p className="truncate text-[11px] uppercase tracking-[0.08em] text-[var(--erp-muted)]">
+                  {selectedServiceModule?.name ?? "Marketplace"}
+                </p>
               </div>
             </div>
             <nav className="flex-1 space-y-1 p-3" aria-label="Marketplace navigation">
@@ -408,17 +589,22 @@ export default function AdvancedMarketplaceWorkspace({
                   {roleMode === "factory" ? <Factory className="h-4 w-4 text-[var(--erp-muted)]" /> : <ShoppingBag className="h-4 w-4 text-[var(--erp-muted)]" />}
                 </div>
                 <Select
-                  name="roleMode"
+                  name="serviceModule"
                   label=""
-                  aria-label="Marketplace role"
-                  value={roleMode}
-                  onChange={(event) => switchRole(event.target.value as RoleMode)}
-                  className="h-9 w-36 py-1.5 leading-normal sm:w-44"
+                  aria-label="Marketplace service module"
+                  value={selectedServiceModule?.key ?? ""}
+                  onChange={(event) => switchServiceModule(event.target.value)}
+                  disabled={availableServiceModules.length === 0}
+                  className="h-9 w-44 py-1.5 leading-normal sm:w-52"
                 >
-                  <option value="factory">I Need a Factory</option>
-                  <option value="order">I Need Orders</option>
+                  {availableServiceModules.length === 0 ? (
+                    <option value="">Activate a module in Account</option>
+                  ) : null}
+                  {availableServiceModules.map((module) => (
+                    <option key={module.key} value={module.key}>{module.name}</option>
+                  ))}
                 </Select>
-                <Button type="button" variant="secondary" className="h-9" aria-label="Account" onClick={() => setAccountOpen(true)}>
+                <Button type="button" variant="secondary" className="h-9" aria-label="Account" onClick={() => router.push(accountHref)}>
                   <UserRound className="h-4 w-4" />
                   <span className="hidden sm:inline">Account</span>
                 </Button>
@@ -432,9 +618,21 @@ export default function AdvancedMarketplaceWorkspace({
                     {noticeMessage}
                   </div>
                 ) : null}
+                {!availableServiceModules.length ? (
+                  <div className="rounded-xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-4 text-sm">
+                    <p className="font-semibold">No Marketplace modules are active for this account.</p>
+                    <p className="mt-1 text-[var(--erp-muted)]">
+                      Activate a service module in Account to open its workspace and navigation.
+                    </p>
+                    <Button type="button" variant="secondary" className="mt-3" onClick={() => router.push(accountHref)}>
+                      Manage service modules
+                    </Button>
+                  </div>
+                ) : null}
                 {activeTab === "dashboard" ? (
                   <DashboardView
                     roleMode={roleMode}
+                    serviceModuleName={selectedServiceModule?.name}
                     factoryCount={factoryListings.length}
                     brandCount={brandListings.length}
                     styleCount={roleMode === "order" ? factoryCatalogItems.length : ownedListings.length}
@@ -450,8 +648,20 @@ export default function AdvancedMarketplaceWorkspace({
                 {activeTab === "discover" ? (
                   <section className="space-y-5" aria-label="Marketplace discovery">
                     <PageHeading
-                      eyebrow={roleMode === "factory" ? "Factory discovery" : "Order discovery"}
-                      title={roleMode === "factory" ? "Find a manufacturing partner" : "Discover brand requirements"}
+                      eyebrow={selectedServiceModule?.name ?? (roleMode === "factory" ? "Factory discovery" : "Order discovery")}
+                      title={selectedServiceModule?.key === "CAD_PATTERN"
+                        ? "Find CAD & Pattern services"
+                        : selectedServiceModule?.key === "SAMPLE_FACTORY"
+                          ? "Find sample manufacturing partners"
+                          : selectedServiceModule?.key === "SAMPLE_ORDERS"
+                            ? "Discover sample order requirements"
+                            : selectedServiceModule?.key === "BULK_ORDERS"
+                              ? "Discover bulk order requirements"
+                              : selectedServiceModule?.key === "BULK_FACTORY"
+                                ? "Find bulk manufacturing partners"
+                                : roleMode === "factory"
+                                  ? "Find a manufacturing partner"
+                                  : "Discover brand requirements"}
                       description={roleMode === "factory"
                         ? "Compare published factory profiles and production capacity."
                         : "Review published brand requirements and request or accept listing terms."}
@@ -498,36 +708,78 @@ export default function AdvancedMarketplaceWorkspace({
                         </Button>
                       ) : null}
                     </div>
-                    {filteredListings.length ? (
+                    {roleMode === "order" ? (
+                      <div className="space-y-5">
+                        <section className="space-y-3" aria-label="Brand requirements">
+                          <div className="flex items-center justify-between gap-3">
+                            <h2 className="text-sm font-semibold">Brand requirements</h2>
+                            <span className="text-xs text-[var(--erp-muted)]">{filteredRequirements.length} open</span>
+                          </div>
+                          {hasRequirementLoadError ? (
+                            <p role="alert" className="rounded-xl border border-[var(--erp-danger)] bg-[var(--erp-surface)] p-3 text-sm text-[var(--erp-danger)]">
+                              Brand requirements could not be loaded. Refresh to try again.
+                            </p>
+                          ) : filteredRequirements.length ? (
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                              {filteredRequirements.map((requirement) => (
+                                <MarketplaceRequirementCard key={requirement.id} requirement={requirement} />
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="rounded-xl border border-[var(--erp-border)] bg-[var(--erp-surface)] p-3 text-sm text-[var(--erp-muted)]">
+                              No open brand requirements match the current filters.
+                            </p>
+                          )}
+                        </section>
+                        {filteredListings.length ? (
+                          <section className="space-y-3" aria-label="Brand listings">
+                            <h2 className="text-sm font-semibold">Brand listings</h2>
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                              {filteredListings.map((listing) => (
+                                <ListingCard
+                                  key={listing.id}
+                                  workspaceId={workspaceId}
+                                  listing={listing}
+                                  roleMode={roleMode}
+                                  compared={compareIds.includes(listing.id)}
+                                  onCompare={() => toggleCompare(listing.id)}
+                                  onProfile={() => setProfileListing(listing)}
+                                  onAction={() => setTermsListing(listing)}
+                                />
+                              ))}
+                            </div>
+                          </section>
+                        ) : null}
+                        {!filteredRequirements.length && !filteredListings.length ? (
+                          <EmptyState
+                            icon={Search}
+                            title={errors.some((error) => error.section === "Brand requirements" || error.section === "Brand orders")
+                              ? "Brand requirements are unavailable"
+                              : "No matching Marketplace listings"}
+                            message={errors.some((error) => error.section === "Brand requirements" || error.section === "Brand orders")
+                              ? "The Marketplace service could not load brand requirements. Refresh to try again."
+                              : "Clear or broaden the current filters, or create a listing for other Marketplace members."}
+                            action={<Button type="button" variant="secondary" onClick={() => { setSearch(""); setCategory(""); setLocation(""); setCertification(""); setSort("latest"); }}>Reset filters</Button>}
+                          />
+                        ) : null}
+                      </div>
+                    ) : filteredListings.length ? (
                       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        {roleMode === "factory"
-                          ? factoryDirectoryListings.map((listing) => (
+                        {factoryDirectoryListings.map((listing) => (
                             <FactoryDirectoryCard
                               key={listing.marketplaceAccountId}
                               workspaceId={workspaceId}
                               listing={listing}
-                            />
-                          ))
-                          : filteredListings.map((listing) => (
-                            <ListingCard
-                              key={listing.id}
-                              workspaceId={workspaceId}
-                              listing={listing}
-                              roleMode={roleMode}
-                              compared={compareIds.includes(listing.id)}
-                              onCompare={() => toggleCompare(listing.id)}
-                              onProfile={() => setProfileListing(listing)}
-                              onAction={() => setTermsListing(listing)}
                             />
                           ))}
                       </div>
                     ) : (
                       <EmptyState
                         icon={Search}
-                        title={errors.some((error) => error.section === (roleMode === "factory" ? "Factory listings" : "Brand orders"))
+                        title={errors.some((error) => error.section === "Factory listings")
                           ? "Marketplace listings are unavailable"
                           : "No matching Marketplace listings"}
-                        message={errors.some((error) => error.section === (roleMode === "factory" ? "Factory listings" : "Brand orders"))
+                        message={errors.some((error) => error.section === "Factory listings")
                           ? "The listing service could not load results. Refresh to try again."
                           : "Clear or broaden the current filters, or create a listing for other Marketplace members."}
                         action={<Button type="button" variant="secondary" onClick={() => { setSearch(""); setCategory(""); setLocation(""); setCertification(""); setSort("latest"); }}>Reset filters</Button>}
@@ -550,7 +802,7 @@ export default function AdvancedMarketplaceWorkspace({
                       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {factoryCatalogItems.map((item) => {
                           const itemPath = `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}`;
-                          const accountQuery = `marketplaceAccountId=${encodeURIComponent(activeMarketplaceAccount?.marketplaceAccountId ?? "")}`;
+                          const accountQuery = `marketplaceAccountId=${encodeURIComponent(activeMarketplaceAccount?.marketplaceAccountId ?? "")}&serviceModule=${encodeURIComponent(selectedServiceModule?.key ?? "")}`;
                           const detailHref = `${itemPath}?${accountQuery}`;
                           return (
                             <Card key={item.id} className="space-y-3 p-3">
@@ -607,6 +859,7 @@ export default function AdvancedMarketplaceWorkspace({
                 {activeTab === "orders" ? (
                   <OrdersView
                     confirmations={roleQuotations}
+                    inquiries={inquiries}
                   />
                 ) : null}
 
@@ -628,6 +881,7 @@ export default function AdvancedMarketplaceWorkspace({
                     organizationId={organizationId}
                     profileError={errors.find((error) => error.section === "Workspace factory profile")?.message ?? null}
                     roleMode={roleMode}
+                    moduleKey={selectedServiceModule?.key ?? ""}
                   />
                 ) : null}
               </div>
@@ -635,43 +889,6 @@ export default function AdvancedMarketplaceWorkspace({
           </section>
         </div>
       </main>
-
-      {accountOpen ? (
-        <Modal open size="square" onClose={() => setAccountOpen(false)} ariaLabelledBy="marketplace-account-title">
-          <div className="space-y-5 p-6">
-            <header className="flex items-start justify-between gap-4">
-              <div>
-                <p className="erp-eyebrow">Signed-in account</p>
-                <h2 id="marketplace-account-title" className="text-lg font-semibold">Marketplace account</h2>
-              </div>
-              <Button type="button" variant="ghost" onClick={() => setAccountOpen(false)} aria-label="Close account details"><X className="h-4 w-4" /></Button>
-            </header>
-            <Card className="space-y-3">
-              <AccountField label="Name" value={displayName} />
-              <AccountField label="Email" value={user.email || "Not available"} />
-              <AccountField label="Active workspace" value={workspaceId} />
-              <Link href={`/workspace/${encodeURIComponent(workspaceId)}/home`} className="inline-flex">
-                <Button type="button" variant="secondary">Return to workspace</Button>
-              </Link>
-            </Card>
-            <section className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--erp-muted)]">Marketplace accounts you can manage</h3>
-              {marketplaceAccounts.length ? marketplaceAccounts.map((account) => (
-                <Card key={account.marketplaceAccountId} className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{account.displayName}</p>
-                    <p className="mt-1 text-xs text-[var(--erp-muted)]">Active and verified Marketplace account</p>
-                  </div>
-                  {account.marketplaceAccountId === activeMarketplaceAccount?.marketplaceAccountId ? <Badge>Selected</Badge> : null}
-                </Card>
-              )) : (
-                <p className="text-sm text-[var(--erp-muted)]">No Marketplace accounts are available for this user.</p>
-              )}
-            </section>
-            <Link href="/sign-in" className="text-sm text-[var(--erp-muted)]">Authentication options</Link>
-          </div>
-        </Modal>
-      ) : null}
 
       {profileListing ? (
         <Modal open size="rectangle" onClose={() => setProfileListing(null)} ariaLabelledBy="marketplace-listing-profile-title">
@@ -766,6 +983,7 @@ export default function AdvancedMarketplaceWorkspace({
 
 function DashboardView({
   roleMode,
+  serviceModuleName,
   factoryCount,
   brandCount,
   styleCount,
@@ -776,6 +994,7 @@ function DashboardView({
   onNavigate,
 }: {
   roleMode: RoleMode;
+  serviceModuleName?: string;
   factoryCount: number;
   brandCount: number;
   styleCount: number;
@@ -788,8 +1007,8 @@ function DashboardView({
   return (
     <section className="space-y-5" aria-label="Marketplace dashboard">
       <PageHeading
-        eyebrow={roleMode === "factory" ? "Factory workspace" : "Brand workspace"}
-        title={roleMode === "factory" ? "Marketplace overview" : "Order opportunities"}
+        eyebrow={serviceModuleName ? "Marketplace master module" : roleMode === "factory" ? "Factory workspace" : "Brand workspace"}
+        title={serviceModuleName ?? (roleMode === "factory" ? "Marketplace overview" : "Order opportunities")}
         description={displayName ? `Working as ${displayName}.` : "Select an authorized Marketplace account to manage records."}
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -811,12 +1030,48 @@ function DashboardView({
 
 function OrdersView({
   confirmations,
+  inquiries,
 }: {
   confirmations: MarketplaceConfirmationView[];
+  inquiries: MarketplaceInquiryView[];
 }) {
   return (
     <section className="space-y-5">
       <PageHeading eyebrow="Marketplace" title="Quotation" />
+      {inquiries.length ? (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold">Marketplace requests</h2>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {inquiries.map((inquiry) => (
+              <Card key={inquiry.id} className="space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold">{inquiry.targetTitle}</h3>
+                    <p className="mt-1 text-xs text-[var(--erp-muted)]">{inquiry.targetCategory.replaceAll("_", " ")}</p>
+                  </div>
+                  <Badge>{inquiry.status.replaceAll("_", " ")}</Badge>
+                </div>
+                <p className="text-xs text-[var(--erp-muted)]">
+                  {inquiry.direction === "RECEIVED"
+                    ? `Received from ${inquiry.senderAccountName}`
+                    : `Sent to ${inquiry.recipientAccountName}`}
+                  {" · "}
+                  {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(inquiry.createdAt))}
+                </p>
+                <p className="whitespace-pre-wrap break-words rounded-lg bg-[var(--erp-surface-muted)] p-3 text-sm">
+                  {inquiry.message}
+                </p>
+                {inquiry.responseMessage ? (
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold">Response</p>
+                    <p className="whitespace-pre-wrap break-words text-sm text-[var(--erp-muted)]">{inquiry.responseMessage}</p>
+                  </div>
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {confirmations.length ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {confirmations.map((quotation) => (
@@ -826,7 +1081,7 @@ function OrdersView({
             </Card>
           ))}
         </div>
-      ) : <InlineEmpty message="No factory quotations available." />}
+      ) : inquiries.length === 0 ? <InlineEmpty message="No factory quotations or Marketplace requests are available." /> : null}
     </section>
   );
 }
@@ -868,6 +1123,7 @@ function ProfileView({
   factoryCapacityEntries,
   workspaceId,
   marketplaceAccountId,
+  moduleKey,
   organizationId,
   profileError,
   roleMode,
@@ -878,18 +1134,20 @@ function ProfileView({
   factoryCapacityEntries: MarketplaceFactoryCapacityEntryView[];
   workspaceId: string;
   marketplaceAccountId: string;
+  moduleKey: string;
   organizationId: string | null;
   profileError: string | null;
   roleMode: RoleMode;
 }) {
   const [selectedTab, setSelectedTab] = useState("");
+  const factoryLabel = getMarketplaceFactoryLabel(moduleKey) ?? "Factory";
   const factoryTabs = [
-    { value: "factory-details", label: "Factory Details" },
+    { value: "factory-details", label: `${factoryLabel} Details` },
     { value: "address-gst", label: "Address & GST" },
-    { value: "factory-products", label: "Products" },
+    { value: "factory-products", label: `${factoryLabel.replace(/ Factory$/, "")} Products` },
     { value: "certifications", label: "Certifications" },
     { value: "manpower", label: "Manpower" },
-    { value: "capacity", label: "Capacity" },
+    { value: "capacity", label: `${factoryLabel} Capacity` },
     { value: "specialized-in", label: "Specialized In" },
   ];
   const brandTabs = [
@@ -920,7 +1178,7 @@ function ProfileView({
     <section className="space-y-5">
       <PageHeading
         eyebrow="Profile"
-        title={roleMode === "order" ? "Factory Profile" : "Brand Profile"}
+        title={roleMode === "order" ? `${factoryLabel} Profile` : "Brand Profile"}
       />
       <Tabs
         tabs={tabs}
@@ -934,7 +1192,7 @@ function ProfileView({
         {roleMode === "order" && organizationId && !marketplaceAccountId ? (
           profileError ? (
             <Card role="alert" className="space-y-2">
-              <h3 className="text-sm font-semibold">Workspace factory profile unavailable</h3>
+              <h3 className="text-sm font-semibold">Workspace {factoryLabel.toLowerCase()} profile unavailable</h3>
               <p className="text-sm text-[var(--erp-muted)]">{profileError}</p>
             </Card>
           ) : (
@@ -942,6 +1200,7 @@ function ProfileView({
               workspaceId={workspaceId}
               organizationId={organizationId}
               profile={profile}
+              factoryLabel={factoryLabel}
             />
           )
         ) : !profile ? (
@@ -952,6 +1211,7 @@ function ProfileView({
               workspaceId={workspaceId}
               organizationId={organizationId ?? undefined}
               marketplaceAccountId={marketplaceAccountId}
+              moduleKey={moduleKey}
               profile={profile}
               section="FACTORY_DETAILS"
               capacityEntries={factoryCapacityEntries}
@@ -961,6 +1221,7 @@ function ProfileView({
               workspaceId={workspaceId}
               organizationId={organizationId ?? undefined}
               marketplaceAccountId={marketplaceAccountId}
+              moduleKey={moduleKey}
               profile={profile}
               section="ADDRESS_GST"
               capacityEntries={factoryCapacityEntries}
@@ -969,6 +1230,7 @@ function ProfileView({
             <ProfileCatalogProducts
               workspaceId={workspaceId}
               marketplaceAccountId={marketplaceAccountId}
+              moduleKey={moduleKey}
               organizationId={organizationId}
               items={factoryCatalogItems}
             />
@@ -977,6 +1239,7 @@ function ProfileView({
               workspaceId={workspaceId}
               organizationId={organizationId ?? undefined}
               marketplaceAccountId={marketplaceAccountId}
+              moduleKey={moduleKey}
               profile={profile}
               section="CERTIFICATIONS"
               capacityEntries={factoryCapacityEntries}
@@ -986,6 +1249,7 @@ function ProfileView({
               workspaceId={workspaceId}
               organizationId={organizationId ?? undefined}
               marketplaceAccountId={marketplaceAccountId}
+              moduleKey={moduleKey}
               profile={profile}
               section="MANPOWER"
               capacityEntries={factoryCapacityEntries}
@@ -995,6 +1259,7 @@ function ProfileView({
               workspaceId={workspaceId}
               organizationId={organizationId ?? undefined}
               marketplaceAccountId={marketplaceAccountId}
+              moduleKey={moduleKey}
               profile={profile}
               section="CAPACITY"
               capacityEntries={factoryCapacityEntries}
@@ -1004,6 +1269,7 @@ function ProfileView({
               workspaceId={workspaceId}
               organizationId={organizationId ?? undefined}
               marketplaceAccountId={marketplaceAccountId}
+              moduleKey={moduleKey}
               profile={profile}
               section="SPECIALIZED_IN"
               capacityEntries={factoryCapacityEntries}
@@ -1036,10 +1302,12 @@ function ConnectMarketplaceFactoryProfile({
   workspaceId,
   organizationId,
   profile,
+  factoryLabel,
 }: {
   workspaceId: string;
   organizationId: string;
   profile: MarketplaceAccountProfileView | null;
+  factoryLabel: string;
 }) {
   const [state, formAction, pending] = useActionState<MarketplaceActionState, FormData>(
     connectMarketplaceFactoryProfileAction.bind(null, workspaceId),
@@ -1051,7 +1319,7 @@ function ConnectMarketplaceFactoryProfile({
       <div>
         <h3 className="text-sm font-semibold">Use the Workspace organization profile</h3>
         <p className="mt-1 text-sm text-[var(--erp-muted)]">
-          Marketplace factory details, address, GST, email, and phone will use the same Workspace profile.
+          Marketplace {factoryLabel.toLowerCase()} details, address, GST, email, and phone will use the same Workspace profile.
           Certifications, products, specializations, and capacity stay in Marketplace.
         </p>
       </div>
@@ -1092,15 +1360,17 @@ function ProfileProducts({ listings }: { listings: MarketplaceListingView[] }) {
 function ProfileCatalogProducts({
   workspaceId,
   marketplaceAccountId,
+  moduleKey,
   organizationId,
   items,
 }: {
   workspaceId: string;
   marketplaceAccountId: string;
+  moduleKey: string;
   organizationId: string | null;
   items: MarketplaceFactoryCatalogItemView[];
 }) {
-  const accountQuery = new URLSearchParams({ marketplaceAccountId });
+  const accountQuery = new URLSearchParams({ marketplaceAccountId, serviceModule: moduleKey });
   if (organizationId) accountQuery.set("organizationId", organizationId);
   const query = accountQuery.toString();
 
@@ -1222,11 +1492,15 @@ function ListingCard({
       </div>
       <h2 className="mt-3 text-[15px] font-semibold tracking-tight">{listing.title}</h2>
       <p className="mt-1 text-xs text-[var(--erp-muted)]">{listing.displayName}{location ? ` · ${location}` : ""}</p>
-      <p className="mt-3 line-clamp-3 text-sm leading-6 text-[var(--erp-muted)]">{listing.description}</p>
-      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[var(--erp-border)] pt-4 sm:grid-cols-3">
+      <p className={`mt-3 ${roleMode === "order" ? "line-clamp-2" : "line-clamp-3"} text-sm leading-6 text-[var(--erp-muted)]`}>
+        {listing.description}
+      </p>
+      <div className={`mt-4 grid grid-cols-2 gap-2 border-t border-[var(--erp-border)] pt-4 ${roleMode === "factory" ? "sm:grid-cols-3" : ""}`}>
         <Metric label="Price" value={listing.price ? formatMoney(listing.price, listing.currency) : "On request"} />
         <Metric label="Minimum" value={listing.minimumOrderQuantity && listing.unit ? `${listing.minimumOrderQuantity} ${listing.unit}` : "Discuss"} />
-        <Metric label="Capacity" value={listing.capacityQuantity && listing.unit ? `${listing.capacityQuantity} ${listing.unit}` : "Not specified"} />
+        {roleMode === "factory" ? (
+          <Metric label="Capacity" value={listing.capacityQuantity && listing.unit ? `${listing.capacityQuantity} ${listing.unit}` : "Not specified"} />
+        ) : null}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
         {roleMode === "factory" && !owned && onCompare ? (

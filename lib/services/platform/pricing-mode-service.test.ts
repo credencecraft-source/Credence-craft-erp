@@ -1,7 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, transactionMock, requirePlatformSessionAdminMock } = vi.hoisted(() => {
+const {
+  prismaMock,
+  transactionMock,
+  requirePlatformConfigurationAccessMock,
+  requirePlatformSessionAdminMock,
+} = vi.hoisted(() => {
   const transaction = {
     platformPricingSettings: {
       upsert: vi.fn(),
@@ -20,12 +25,14 @@ const { prismaMock, transactionMock, requirePlatformSessionAdminMock } = vi.hois
       platformAuditEvent: transaction.platformAuditEvent,
       $transaction: vi.fn(),
     },
+    requirePlatformConfigurationAccessMock: vi.fn(),
     requirePlatformSessionAdminMock: vi.fn(),
   };
 });
 
 vi.mock("@/lib/database/prisma-client", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/auth/platform-session-manager", () => ({
+  requirePlatformConfigurationAccess: requirePlatformConfigurationAccessMock,
   requirePlatformSessionAdmin: requirePlatformSessionAdminMock,
 }));
 
@@ -41,6 +48,7 @@ import {
 describe("platform pricing modes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    requirePlatformConfigurationAccessMock.mockResolvedValue({ id: "admin-id" });
     requirePlatformSessionAdminMock.mockResolvedValue({ id: "admin-id" });
     prismaMock.$transaction.mockImplementation(async (operation: (transaction: typeof transactionMock) => Promise<unknown>) =>
       operation(transactionMock),
@@ -88,6 +96,18 @@ describe("platform pricing modes", () => {
     expect(() => parseUserMonthlyPrice("-1")).toThrow();
     expect(() => parseUserMonthlyPrice("1.999")).toThrow();
     expect(() => parseUserMonthlyPrice("1e3")).toThrow();
+  });
+
+  it("requires platform configuration access before updating global pricing", async () => {
+    requirePlatformConfigurationAccessMock.mockRejectedValueOnce(
+      new Error("Platform configuration access is required."),
+    );
+
+    await expect(updatePlatformPricingSettings({
+      mode: "MODULE_BASED",
+      isActive: true,
+    })).rejects.toThrow("Platform configuration access is required.");
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
   it("prevents deactivating a pricing mode assigned to organizations", async () => {

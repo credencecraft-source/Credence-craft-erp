@@ -29,9 +29,7 @@ export default async function PublicMarketplacePage({
     ...feed.requirements.map((requirement) => ({ ...requirement, targetType: "REQUIREMENT" as const })),
   ];
   const modeQuery = firstValue(query.mode);
-  const initialMode: MarketplaceMode = modeQuery === "order" || modeQuery === "brands"
-    ? modeQuery
-    : "factory";
+  const initialMode: MarketplaceMode = modeQuery === "order" ? "order" : "factory";
 
   return (
     <PublicMarketplace

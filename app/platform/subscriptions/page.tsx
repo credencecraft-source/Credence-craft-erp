@@ -7,6 +7,7 @@ import Page from "@/components/ui/Page";
 import Select from "@/components/ui/Select";
 import Section from "@/components/ui/Section";
 import Table from "@/components/ui/Table";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import { listOrganizationClients } from "@/lib/services/platform/client-service";
 import { listPlans } from "@/lib/services/platform/plan-service";
 import { listBusinessTypes } from "@/lib/services/platform/business-type-service";
@@ -61,7 +62,7 @@ function formatDateForInput(val: Date | string | null | undefined): string {
 export default async function PlatformSubscriptionsPage({ searchParams }: PageProps) {
   const admin = await requirePlatformSessionAdmin();
   if (admin.role !== "SUPER_ADMIN" && admin.team_role !== "CMO") {
-    redirect("/platform/business-types");
+    redirect(getPlatformFallbackRoute(admin));
   }
 
   const resolvedSearch = (await searchParams) ?? {};

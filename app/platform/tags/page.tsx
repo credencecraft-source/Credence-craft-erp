@@ -6,6 +6,7 @@ import Input from "@/components/ui/Input";
 import Page from "@/components/ui/Page";
 import Section from "@/components/ui/Section";
 import Table from "@/components/ui/Table";
+import { requirePlatformConfigurationPageAccess } from "@/lib/auth/platform-session-manager";
 import { createPlatformTag, listPlatformTags, renamePlatformTag, setPlatformTagActive } from "@/lib/services/platform/platform-tag-service";
 
 export default async function PlatformTagsPage({
@@ -13,6 +14,7 @@ export default async function PlatformTagsPage({
 }: {
   searchParams?: Promise<{ error?: string; success?: string }>;
 }) {
+  await requirePlatformConfigurationPageAccess();
   const [tags, params] = await Promise.all([
     listPlatformTags(),
     searchParams ?? Promise.resolve({ error: undefined, success: undefined } as { error?: string; success?: string }),

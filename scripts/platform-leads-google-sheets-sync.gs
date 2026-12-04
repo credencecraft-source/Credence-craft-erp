@@ -1,6 +1,19 @@
 const PLATFORM_LEADS_SPREADSHEET_ID = "1Di1826DLE3ApY4KfnIgKxQ_YFlrmoxMn6h_ykf-oXcc";
 const PLATFORM_LEADS_SHEET_NAME = "";
 const PLATFORM_LEADS_MAX_ROWS = 500;
+const PLATFORM_LEADS_HEADER_ALIASES = {
+  name: ["name", "full name", "contact name", "contact person"],
+  email: ["email", "email address", "e-mail"],
+  mobile: ["mobile", "mobile number", "phone", "phone number", "whatsapp", "whatsapp number"],
+  companyName: ["company name", "company", "business name", "organization"],
+  city: ["city", "location"],
+  source: ["source", "lead source"],
+  natureOfBusiness: ["nature of business", "business type", "requirement", "message"],
+};
+const PLATFORM_LEADS_STANDARD_HEADERS = new Set(
+  Object.values(PLATFORM_LEADS_HEADER_ALIASES).reduce((headers, aliases) => headers.concat(aliases), [])
+    .map(normalizeHeader_),
+);
 
 function doGet() {
   try {
@@ -17,6 +30,17 @@ function doGet() {
     values[0].forEach((header, index) => {
       headerIndexes.set(normalizeHeader_(header), index);
     });
+    const hasHeader = (aliases) => aliases.some((alias) => headerIndexes.has(normalizeHeader_(alias)));
+    if (
+      !hasHeader(PLATFORM_LEADS_HEADER_ALIASES.name)
+      || !hasHeader(PLATFORM_LEADS_HEADER_ALIASES.email) && !hasHeader(PLATFORM_LEADS_HEADER_ALIASES.mobile)
+    ) {
+      return jsonResponse_({
+        ok: false,
+        code: "MISSING_REQUIRED_HEADERS",
+        error: "The first row must include a Name header and at least one Email or Mobile header.",
+      });
+    }
 
     const leads = [];
     for (let rowIndex = 1; rowIndex < values.length; rowIndex += 1) {
@@ -25,14 +49,21 @@ function doGet() {
       if (leads.length >= PLATFORM_LEADS_MAX_ROWS) {
         return jsonResponse_({ ok: false, error: "Too many lead rows" });
       }
+      const otherValues = [];
+      row.forEach((cell, index) => {
+        const header = normalizeHeader_(values[0][index]);
+        const value = String(cell || "").trim();
+        if (value && !PLATFORM_LEADS_STANDARD_HEADERS.has(header)) otherValues.push(value);
+      });
       leads.push({
-        name: cellByHeader_(row, headerIndexes, ["name", "full name", "contact name", "contact person"]),
-        email: cellByHeader_(row, headerIndexes, ["email", "email address", "e-mail"]),
-        mobile: cellByHeader_(row, headerIndexes, ["mobile", "mobile number", "phone", "phone number", "whatsapp", "whatsapp number"]),
-        companyName: cellByHeader_(row, headerIndexes, ["company name", "company", "business name", "organization"]),
-        city: cellByHeader_(row, headerIndexes, ["city", "location"]),
-        source: cellByHeader_(row, headerIndexes, ["source", "lead source"]) || "Google Sheets",
-        natureOfBusiness: cellByHeader_(row, headerIndexes, ["nature of business", "business type", "requirement", "message"]),
+        name: cellByHeader_(row, headerIndexes, PLATFORM_LEADS_HEADER_ALIASES.name),
+        email: cellByHeader_(row, headerIndexes, PLATFORM_LEADS_HEADER_ALIASES.email),
+        mobile: cellByHeader_(row, headerIndexes, PLATFORM_LEADS_HEADER_ALIASES.mobile),
+        companyName: cellByHeader_(row, headerIndexes, PLATFORM_LEADS_HEADER_ALIASES.companyName),
+        city: cellByHeader_(row, headerIndexes, PLATFORM_LEADS_HEADER_ALIASES.city),
+        source: cellByHeader_(row, headerIndexes, PLATFORM_LEADS_HEADER_ALIASES.source) || "Google Sheets",
+        natureOfBusiness: cellByHeader_(row, headerIndexes, PLATFORM_LEADS_HEADER_ALIASES.natureOfBusiness),
+        other: otherValues.join(", "),
       });
     }
 

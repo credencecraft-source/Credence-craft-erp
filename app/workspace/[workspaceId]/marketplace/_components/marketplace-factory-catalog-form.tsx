@@ -37,6 +37,7 @@ export default function MarketplaceFactoryCatalogForm({
   workspaceId,
   organizationId,
   marketplaceAccountId,
+  moduleKey,
   displayName,
   mode,
   item,
@@ -44,6 +45,7 @@ export default function MarketplaceFactoryCatalogForm({
   workspaceId: string;
   organizationId?: string;
   marketplaceAccountId: string;
+  moduleKey: string;
   displayName: string;
   mode: "create" | "edit";
   item?: CatalogItem;
@@ -56,9 +58,10 @@ export default function MarketplaceFactoryCatalogForm({
     {},
   );
   const organizationQuery = organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : "";
-  const marketplacePath = `/workspace/${encodeURIComponent(workspaceId)}/marketplace?tab=${organizationId ? "profile" : "my-listings"}&mode=order&marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}${organizationQuery}`;
+  const moduleQuery = `&serviceModule=${encodeURIComponent(moduleKey)}`;
+  const marketplacePath = `/workspace/${encodeURIComponent(workspaceId)}/marketplace?tab=${organizationId ? "profile" : "my-listings"}&mode=order&marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}${organizationQuery}${moduleQuery}`;
   const cancelHref = item
-    ? `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}${organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : ""}`
+    ? `/workspace/${encodeURIComponent(workspaceId)}/marketplace/factory-catalog/${encodeURIComponent(item.id)}?marketplaceAccountId=${encodeURIComponent(marketplaceAccountId)}${organizationId ? `&organizationId=${encodeURIComponent(organizationId)}` : ""}${moduleQuery}`
     : marketplacePath;
 
   return (
@@ -68,6 +71,7 @@ export default function MarketplaceFactoryCatalogForm({
           <p role="alert" className="text-sm text-[var(--erp-danger)]">{state.error}</p>
         ) : null}
         <input type="hidden" name="marketplaceAccountId" value={marketplaceAccountId} />
+        <input type="hidden" name="moduleKey" value={moduleKey} />
         {organizationId ? <input type="hidden" name="organizationId" value={organizationId} /> : null}
         {item ? <input type="hidden" name="itemId" value={item.id} /> : null}
         <p className="text-sm text-[var(--erp-muted)]">Organization: {displayName}</p>

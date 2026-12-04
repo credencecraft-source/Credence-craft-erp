@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   getCookie: vi.fn(),
   getHeader: vi.fn(),
   findPlatformAdmin: vi.fn(),
+  redirect: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({
@@ -15,7 +16,7 @@ vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: mocks.getHeader })),
 }));
 
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("react", () => ({ cache: (callback: (...args: never[]) => unknown) => callback }));
 
 vi.mock("@/lib/database/prisma-client", () => ({
@@ -32,6 +33,7 @@ describe("native platform session authentication", () => {
   beforeEach(async () => {
     await vi.resetModules();
     vi.clearAllMocks();
+    mocks.redirect.mockReset();
     process.env.AUTH_SECRET = "native-platform-session-test-secret";
     mocks.getCookie.mockImplementation((name: string) => {
       if (name === "cc_platform_session") return undefined;
@@ -171,5 +173,29 @@ describe("native platform session authentication", () => {
 
     await expect(requirePlatformNavigationPermission("canAccessLeads"))
       .rejects.toThrow("You do not have access to this platform module.");
+  });
+
+  it.each([
+    { teamRole: "CMO", permission: "canAccessSupport", path: "/platform/organisations" },
+    { teamRole: "CTO", permission: "canAccessLeads", path: "/platform/support-tickets" },
+    { teamRole: "SALES_MANAGER", permission: "canAccessWorkspaceUsers", path: "/platform/leads" },
+  ] as const)("redirects $teamRole from a restricted page to $path", async ({ teamRole, permission, path }) => {
+    mocks.findPlatformAdmin.mockResolvedValue({
+      id: "admin-1",
+      admin_id: "platform-1",
+      full_name: teamRole,
+      email: "platform@example.com",
+      is_active: true,
+      role: "ADMIN",
+      team_role: teamRole,
+      mobile_number: null,
+    });
+    setNativeHeaders(teamRole);
+    mocks.redirect.mockImplementation((destination: string) => {
+      throw new Error(`REDIRECT:${destination}`);
+    });
+    const { requirePlatformPageNavigationPermission } = await import("./platform-session-manager");
+
+    await expect(requirePlatformPageNavigationPermission(permission)).rejects.toThrow(`REDIRECT:${path}`);
   });
 });

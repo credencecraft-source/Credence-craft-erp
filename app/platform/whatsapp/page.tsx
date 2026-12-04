@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { requirePlatformSessionAdmin } from "@/lib/auth/platform-session-manager";
+import { getPlatformFallbackRoute } from "@/lib/auth/platform-navigation-access";
 import {
   getPlatformWhatsAppSettings,
   listPlatformWhatsAppTemplates,
@@ -9,7 +10,7 @@ import PlatformWhatsAppPage from "./_page-content/platform-whatsapp-page";
 
 export default async function PlatformWhatsAppRoute() {
   const admin = await requirePlatformSessionAdmin();
-  if (admin.team_role === "CTO") redirect("/platform/organisations");
+  if (admin.team_role) redirect(getPlatformFallbackRoute(admin));
 
   const [settings, templates] = await Promise.all([
     getPlatformWhatsAppSettings(),
