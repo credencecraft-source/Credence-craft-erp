@@ -157,7 +157,7 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-dvh flex-col bg-[var(--erp-bg)] text-[var(--erp-text)]">
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 sm:px-6 lg:px-8">
-        <PublicHeader active={view === "impact" ? "impact" : undefined} onImpactClick={() => setView("impact")} />
+        <PublicHeader />
         <section className="grid flex-1 content-center items-center gap-6 py-4 sm:gap-10 sm:py-8 lg:min-h-[calc(100dvh-73px)] lg:grid-cols-[1.05fr_0.95fr] lg:gap-20 lg:py-12">
           <div className="hidden max-w-xl text-center lg:block lg:text-left">
             <div className="flex items-center justify-center gap-2 text-[0.625rem] font-bold uppercase tracking-[0.16em] text-[var(--erp-brand)] lg:justify-start">

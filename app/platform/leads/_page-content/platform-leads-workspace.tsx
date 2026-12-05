@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Bell, CheckCircle2, Download, LoaderCircle, Mic, RefreshCw, Settings2, Square, Upload, X } from "lucide-react";
 
 import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 import Select from "@/components/ui/Select";
@@ -17,6 +18,7 @@ import {
   countLeadsByAssignmentQueue,
   filterLeadStageTabs,
   filterLeadsByAssignmentQueue,
+  filterLeadsBySalesManager,
   type LeadAssignmentQueue,
 } from "./platform-lead-queue";
 import { filterLeadRecordsBySearch } from "./platform-lead-search";
@@ -554,6 +556,7 @@ export default function PlatformLeadsWorkspace({
   const [leadQueue, setLeadQueue] = useState<LeadAssignmentQueue>(
     isSalesManager ? "ASSIGNED" : "ALL",
   );
+  const [selectedSalesManagerId, setSelectedSalesManagerId] = useState("");
   const leads = useMemo(() => {
     const merged = initialLeads.map((lead) => leadOverrides[lead.id] ?? lead);
     const initialIds = new Set(initialLeads.map((lead) => lead.id));
@@ -658,23 +661,27 @@ export default function PlatformLeadsWorkspace({
   const selectedVoiceNoteError = voiceNoteFailure?.leadId === selectedLeadId ? voiceNoteFailure.error : "";
   const voiceNoteRecording = recordingLeadId === selectedLeadId;
   const voiceNoteSaving = voiceNoteStartingLeadId === selectedLeadId || voiceNoteSavingLeadId === selectedLeadId;
+  const managerFilteredLeads = useMemo(
+    () => filterLeadsBySalesManager(leads, selectedSalesManagerId),
+    [leads, selectedSalesManagerId],
+  );
   const queueLeads = useMemo(
     () => !showSalesManagerQueues
-      ? leads
-      : filterLeadsByAssignmentQueue(leads, leadQueue),
-    [leadQueue, leads, showSalesManagerQueues],
+      ? managerFilteredLeads
+      : filterLeadsByAssignmentQueue(managerFilteredLeads, leadQueue),
+    [leadQueue, managerFilteredLeads, showSalesManagerQueues],
   );
   const assignedLeadCount = useMemo(
-    () => countLeadsByAssignmentQueue(leads, "ASSIGNED", PLATFORM_LEAD_THIRD_PARTY_STAGES),
-    [leads],
+    () => countLeadsByAssignmentQueue(managerFilteredLeads, "ASSIGNED", PLATFORM_LEAD_THIRD_PARTY_STAGES),
+    [managerFilteredLeads],
   );
   const unassignedLeadCount = useMemo(
-    () => countLeadsByAssignmentQueue(leads, "UNASSIGNED", PLATFORM_LEAD_THIRD_PARTY_STAGES),
-    [leads],
+    () => countLeadsByAssignmentQueue(managerFilteredLeads, "UNASSIGNED", PLATFORM_LEAD_THIRD_PARTY_STAGES),
+    [managerFilteredLeads],
   );
   const thirdPartyLeadCount = useMemo(
-    () => countLeadsByAssignmentQueue(leads, "ALL", PLATFORM_LEAD_THIRD_PARTY_STAGES),
-    [leads],
+    () => countLeadsByAssignmentQueue(managerFilteredLeads, "ALL", PLATFORM_LEAD_THIRD_PARTY_STAGES),
+    [managerFilteredLeads],
   );
 
   function applyLeadStageChanges(changes: Array<{ leadId: string; stage: string }>) {
@@ -1646,6 +1653,35 @@ export default function PlatformLeadsWorkspace({
           <>
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
               <h1 className="text-xl font-bold text-slate-900">Leads</h1>
+              {canManageSalesTeam && salesManagers.length > 0 && activeTab !== "APP_LOGIN" && (
+                <Card className="flex items-center gap-2 px-3 py-2">
+                  <span className="shrink-0 text-xs font-semibold text-[var(--erp-text)]">
+                    Sales manager
+                  </span>
+                  <div className="w-40">
+                    <Select
+                      aria-label="Filter leads by sales manager"
+                      value={selectedSalesManagerId}
+                      onChange={(event) => {
+                        setSelectedSalesManagerId(event.target.value);
+                        setLeadQueue("ALL");
+                        setStageFilter("ALL");
+                        setCallFollowUpFilter("Need To Call");
+                        setSelectedLeadIds([]);
+                        setStageMovementError("");
+                      }}
+                      className="py-1.5 text-xs"
+                    >
+                      <option value="">All sales managers</option>
+                      {salesManagers.map((manager) => (
+                        <option key={manager.id} value={manager.id}>
+                          {manager.full_name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </Card>
+              )}
               <Tabs
                 tabs={tabs.map((tab) => ({
                   value: tab.id,
@@ -1663,6 +1699,7 @@ export default function PlatformLeadsWorkspace({
                   const nextTab = value as LeadTab;
                   setActiveTab(nextTab);
                   setLeadSearchQuery("");
+                  if (nextTab === "APP_LOGIN") setSelectedSalesManagerId("");
                   setStageFilter("ALL");
                   setCallFollowUpFilter("Need To Call");
                   setSelectedLeadIds([]);

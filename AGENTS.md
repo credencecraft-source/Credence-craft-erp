@@ -44,6 +44,7 @@ These are persistent project governance requirements for all future human, AI, a
 
 - Use the centrally registered brand, surface, and semantic status tokens. The intended brand palette is primary `brand-500` (`#4f46e5`), the registered secondary accents, and the registered `surface-dark` token; success, warning, error, and info states must use their corresponding predefined background/border/text token pairs.
 - Never add arbitrary hex or RGB colors, random Tailwind palette colors, or inline color styles to application UI. If a required token is absent or the registered theme conflicts with this specification, stop and request an approved design-system/token update rather than inventing a local value or silently changing shared theme behavior.
+- Approved scoped exception: the public landing page tabs in `components/public/public-landing-tabs.tsx` may distinguish the five sections with registered `--public-nav-*` accent tokens. Keep the palette confined to those controls; this exception does not authorize alternate colors elsewhere.
 - Use the shared typography scale for page, header, module, and navigation titles. Do not create local font-size/weight systems for the same semantic roles.
 
 ### Shared components and destructive actions

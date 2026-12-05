@@ -21,7 +21,7 @@ export default async function HowItWorksPage({
   return (
     <main className="min-h-screen bg-[#f3f6f1] text-[#183b2c]">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <PublicHeader active="how-it-works" />
+        <PublicHeader />
         <section id="business-modules" className="py-4 sm:py-6" aria-label="Garment ERP business modules">
           {catalog ? (
             <ModuleTabs groups={groups} />

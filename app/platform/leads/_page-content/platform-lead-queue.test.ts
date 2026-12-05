@@ -4,6 +4,7 @@ import {
   countLeadsByAssignmentQueue,
   filterLeadStageTabs,
   filterLeadsByAssignmentQueue,
+  filterLeadsBySalesManager,
 } from "./platform-lead-queue";
 import { PLATFORM_LEAD_THIRD_PARTY_STAGES } from "@/lib/services/platform/platform-lead-constants";
 
@@ -62,6 +63,22 @@ describe("filterLeadsByAssignmentQueue", () => {
       "UNASSIGNED",
       PLATFORM_LEAD_THIRD_PARTY_STAGES,
     )).toBe(1);
+  });
+});
+
+describe("filterLeadsBySalesManager", () => {
+  it("keeps all leads when no sales manager is selected", () => {
+    expect(filterLeadsBySalesManager(leads, "").map(({ id }) => id))
+      .toEqual(["assigned-a", "unassigned", "assigned-b"]);
+  });
+
+  it("shows only leads assigned to the selected manager", () => {
+    expect(filterLeadsBySalesManager(leads, "manager-a").map(({ id }) => id))
+      .toEqual(["assigned-a"]);
+  });
+
+  it("shows no leads for an unknown manager", () => {
+    expect(filterLeadsBySalesManager(leads, "missing-manager")).toEqual([]);
   });
 });
 
